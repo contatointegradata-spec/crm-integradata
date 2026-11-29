@@ -1,0 +1,44 @@
+# CRM Integradata — contexto para agentes
+
+> Briefing completo: [docs/briefing.md](docs/briefing.md). Decisões: [docs/decisions.md](docs/decisions.md).
+
+## O que é
+CRM **de uso exclusivo da Integradata** (software, automação, dados e growth, Patos de Minas - MG).
+Single-tenant: sem multiempresa, cadastro público, billing ou planos.
+
+## Como trabalhar
+- Entregar em **fases** (seção 9 do briefing). Ao fim de cada fase: lint + testes + build,
+  README/docs atualizados, commit, resumo para o dono. **Não avançar de fase sem o "segue" dele.**
+- Commits pequenos em **Conventional Commits** (em inglês), com trailer de coautoria.
+- Ambiguidade → escolher o mais simples e registrar ADR em `docs/decisions.md`.
+  Perguntar só se for irreversível ou mudar o escopo.
+- Segredos só em variáveis de ambiente; manter o `.env.example` completo e comentado.
+- **UI e mensagens em pt-BR.** Código e commits em inglês.
+- O dono programa em JavaScript/Python e prefere Vue; não domina TypeScript.
+  Comentar os pontos não óbvios.
+
+## Stack
+- `apps/web`: Vue 3 (`<script setup>`, **JavaScript**), Vite, Vue Router, Pinia, TanStack Query,
+  Tailwind 3.4 com tokens em `src/styles/tokens.css`, lucide-vue-next, auto-animate.
+- `apps/api`: Python 3.12, FastAPI, SQLAlchemy 2 async, Alembic, Pydantic v2, ARQ.
+  Um pacote por domínio em `app/modules/<m>/{models,schemas,service,router}.py` + `tests/`.
+  Novo `models.py` → importar em `app/models.py`.
+- Postgres 16 (pg_trgm, pgvector), Redis, Caddy, Docker Compose (`docker-compose.yml` na raiz).
+
+## Convenções
+- Erros da API: `AppError(status, code, message)` → `{code, message, details}`.
+- Rotas protegidas: `Depends(get_current_user)`; CSRF exigido automaticamente em métodos de escrita.
+- Entidades principais: UUID, `created_at/updated_at`, soft delete (`deleted_at`), auditoria via
+  `record_audit(...)`.
+- Migrações Alembic sempre reversíveis; o CI roda upgrade → check → downgrade → upgrade.
+- Visual: branco, tipografia Inter fina (300/400/500), bordas `#EDEEF1`, sombras só em popovers,
+  transições de 120–200 ms, respeitar `prefers-reduced-motion`, AA e navegação por teclado.
+
+## Comandos
+`make help` · `make dev` · `make up` · `make test` · `make lint` · `make format` ·
+`make migrate` · `make seed` · `make create-admin email=... name=...` · `make e2e`
+
+## Estado atual
+- [x] Fase 0: fundação (auth, layout, paleta Ctrl+K, atalhos, CI, Docker)
+- [ ] Fase 1: núcleo CRM · [ ] Fase 2: pipeline e contratos · [ ] Fase 3: captura e n8n
+- [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy

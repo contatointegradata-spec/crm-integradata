@@ -1,0 +1,78 @@
+[project]
+name = "integradata-crm-api"
+version = "0.1.0"
+description = "API do CRM Integradata (uso interno)"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = [
+  "fastapi>=0.115,<1",
+  "uvicorn[standard]>=0.32",
+  "sqlalchemy[asyncio]>=2.0.36,<2.1",
+  "asyncpg>=0.30",
+  "alembic>=1.14",
+  "pydantic>=2.9,<3",
+  "pydantic-settings>=2.6",
+  "email-validator>=2.2",
+  "argon2-cffi>=23.1",
+  "arq>=0.26",
+]
+
+[project.optional-dependencies]
+sentry = ["sentry-sdk[fastapi]>=2.19"]
+dev = [
+  "pytest>=8.3",
+  "pytest-asyncio>=0.24",
+  "httpx>=0.28",
+  "aiosqlite>=0.20",
+  "ruff>=0.8",
+  "mypy>=1.13",
+]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+# ----------------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["alembic/versions"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "SIM", "C4", "RUF"]
+ignore = [
+  "B008",  # Depends() em argumentos padrão é o padrão do FastAPI
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106"]
+"app/cli.py" = ["S105"]
+"app/conftest.py" = ["S101", "S105", "E402"]
+
+# ----------------------------------------------------------------------------
+[tool.mypy]
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+check_untyped_defs = true
+disallow_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+exclude = ["alembic/"]
+
+[[tool.mypy.overrides]]
+module = ["arq.*", "sentry_sdk.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["app.*.tests.*", "app.conftest"]
+disallow_untyped_defs = false
+
+# ----------------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["app"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

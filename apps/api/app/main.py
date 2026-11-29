@@ -1,0 +1,106 @@
+"""Ponto de entrada da API (FastAPI).
+
+Rodar localmente:  uvicorn app.main:app --reload
+"""
+
+import logging
+import time
+import uuid
+from collections.abc import Awaitable, Callable
+
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.core.config import get_settings
+from app.core.errors import register_error_handlers
+from app.core.logging import request_id_var, setup_logging
+from app.core.rate_limit import SlidingWindowLimiter
+from app.modules.auth.router import router as auth_router
+from app.modules.health.router import router as health_router
+
+logger = logging.getLogger("app.access")
+
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
+
+
+def _init_sentry(dsn: str, env: str) -> None:
+    try:
+        import sentry_sdk
+    except ImportError:  # extra opcional: pip install .[sentry]
+        logger.warning("SENTRY_DSN definido, mas sentry-sdk não está instalado")
+        return
+    sentry_sdk.init(dsn=dsn, environment=env, traces_sample_rate=0.1, send_default_pii=False)
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    setup_logging(settings.log_level)
+    if settings.sentry_dsn:
+        _init_sentry(settings.sentry_dsn, settings.app_env)
+
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        description="API interna do CRM Integradata.",
+        docs_url="/docs",
+        redoc_url=None,
+        openapi_url="/openapi.json",
+    )
+    app.state.login_limiter = SlidingWindowLimiter(
+        settings.login_max_attempts, settings.login_window_seconds
+    )
+
+    register_error_handlers(app)
+
+    if settings.cors_origin_list:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origin_list,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    @app.middleware("http")
+    async def request_context(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        # Reaproveita o X-Request-ID do proxy (se vier) para correlacionar logs.
+        rid = request.headers.get("x-request-id") or uuid.uuid4().hex
+        token = request_id_var.set(rid)
+        start = time.perf_counter()
+        try:
+            response = await call_next(request)
+        finally:
+            request_id_var.reset(token)
+        response.headers["X-Request-ID"] = rid
+        for key, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(key, value)
+        if request.url.path not in ("/healthz", "/readyz"):
+            logger.info(
+                "request",
+                extra={
+                    "request_id": rid,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status": response.status_code,
+                    "duration_ms": round((time.perf_counter() - start) * 1000, 1),
+                },
+            )
+        return response
+
+    app.include_router(health_router)
+
+    api_v1 = APIRouter(prefix="/api/v1")
+    api_v1.include_router(auth_router)
+    app.include_router(api_v1)
+
+    return app
+
+
+app = create_app()

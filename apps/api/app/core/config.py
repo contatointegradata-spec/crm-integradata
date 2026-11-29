@@ -1,0 +1,77 @@
+"""Configuração central, lida de variáveis de ambiente (e do `.env`, se existir).
+
+Use sempre `get_settings()` — o resultado é cacheado, então a leitura acontece
+uma única vez por processo.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Valor padrão só para desenvolvimento. Em produção a API se recusa a subir com ele.
+DEV_SECRET_KEY = "dev-secret-key-nao-use-em-producao-0000000000"  # noqa: S105
+
+
+class Settings(BaseSettings):
+    # Procura o .env na pasta atual e na raiz do monorepo (rodando de apps/api).
+    model_config = SettingsConfigDict(
+        env_file=(".env", "../../.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_env: Literal["development", "test", "production"] = "development"
+    app_name: str = "CRM Integradata"
+    log_level: str = "INFO"
+    secret_key: str = DEV_SECRET_KEY
+    public_url: str = "http://localhost:8080"
+
+    database_url: str = "postgresql+asyncpg://crm:crm-dev-password@localhost:5432/crm"
+    # String vazia desativa o Redis (usado nos testes).
+    redis_url: str = "redis://localhost:6379/0"
+
+    session_ttl_hours: int = 168
+    session_cookie_name: str = "crm_session"
+    # None = automático: True em produção, False no resto.
+    cookie_secure: bool | None = None
+    # Lista separada por vírgula (pydantic-settings exigiria JSON para list[str]).
+    cors_origins: str = ""
+
+    login_max_attempts: int = 10
+    login_window_seconds: int = 900
+
+    sentry_dsn: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
+
+    @property
+    def secure_cookies(self) -> bool:
+        return self.is_production if self.cookie_secure is None else self.cookie_secure
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _empty_strings_to_none(cls, data: object) -> object:
+        # `COOKIE_SECURE=` vazio no .env deve significar "automático", não erro.
+        if isinstance(data, dict) and data.get("cookie_secure") == "":
+            data["cookie_secure"] = None
+        return data
+
+    @model_validator(mode="after")
+    def _check_production(self) -> "Settings":
+        weak = self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32
+        if self.is_production and weak:
+            raise ValueError("SECRET_KEY inválida para produção (mín. 32 caracteres).")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

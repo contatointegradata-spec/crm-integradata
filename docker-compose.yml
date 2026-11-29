@@ -1,0 +1,100 @@
+# CRM Integradata — stack completa (produção e uso local).
+#   docker compose up -d --build     (ou: make up)
+# Desenvolvimento com hot reload: make dev (usa também infra/docker-compose.dev.yml)
+# As variáveis vêm do arquivo .env na raiz (copie de .env.example).
+
+name: integradata-crm
+
+x-api-common: &api-common
+  build: ./apps/api
+  image: integradata-crm/api:local
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+x-api-env: &api-env
+  # Dentro do Docker os hosts são os nomes dos serviços (sobrepõe o .env).
+  # Se a senha do Postgres tiver caracteres especiais (@ : / %), codifique-a para URL.
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-crm}
+  REDIS_URL: redis://redis:6379/0
+
+services:
+  postgres:
+    # Postgres 16 com pgvector (pg_trgm já vem no contrib).
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crm}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-crm}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      # Só na máquina local (para ferramentas como DBeaver); nunca exposto na internet.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    <<: *api-common
+    environment:
+      <<: *api-env
+      RUN_MIGRATIONS: "1"
+
+  worker:
+    <<: *api-common
+    command: ["arq", "app.jobs.worker.WorkerSettings"]
+    environment:
+      <<: *api-env
+    healthcheck:
+      disable: true
+
+  web:
+    build:
+      context: ./apps/web
+      target: prod
+    image: integradata-crm/web:local
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

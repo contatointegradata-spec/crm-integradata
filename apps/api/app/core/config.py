@@ -66,7 +66,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_production(self) -> "Settings":
-        weak = self.secret_key == DEV_SECRET_KEY or len(self.secret_key) < 32
+        weak = (
+            self.secret_key == DEV_SECRET_KEY
+            or self.secret_key.startswith("troque")  # valor de exemplo do .env.example
+            or len(self.secret_key) < 32
+        )
         if self.is_production and weak:
             raise ValueError("SECRET_KEY inválida para produção (mín. 32 caracteres).")
         return self

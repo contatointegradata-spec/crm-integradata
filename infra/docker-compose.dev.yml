@@ -1,0 +1,32 @@
+# Override de desenvolvimento (hot reload no back e no front).
+#   make dev
+#   = docker compose -f docker-compose.yml -f infra/docker-compose.dev.yml up --build
+# Caminhos relativos à RAIZ do repositório (diretório do primeiro arquivo).
+
+services:
+  api:
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+    volumes:
+      - ./apps/api:/app
+    environment:
+      APP_ENV: development
+
+  worker:
+    volumes:
+      - ./apps/api:/app
+
+  web:
+    build:
+      context: ./apps/web
+      target: dev
+    image: integradata-crm/web:dev
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+    environment:
+      VITE_API_PROXY: http://api:8000
+      VITE_HMR_CLIENT_PORT: ${HTTP_PORT:-8080}
+
+  proxy:
+    environment:
+      WEB_UPSTREAM: web:5173

@@ -1,0 +1,31 @@
+# Proxy de entrada do CRM (serviço "proxy" do Docker Compose).
+#
+# SITE_ADDRESS:
+#   ":80"                    -> local, HTTP puro
+#   "crm.integradata.com.br" -> produção; o Caddy emite e renova o HTTPS sozinho
+#
+# Front (web) e API ficam na MESMA origem: cookies de sessão e CSRF sem CORS.
+
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	@api path /api/* /docs /docs/* /openapi.json /healthz /readyz /mcp /mcp/*
+	handle @api {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:web:80}
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

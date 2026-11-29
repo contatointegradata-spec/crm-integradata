@@ -1,0 +1,42 @@
+# --- Segredos / ambiente ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+build/
+
+# --- Node / front ---
+node_modules/
+dist/
+coverage/
+*.local
+.vite/
+playwright-report/
+test-results/
+
+# --- Docker / dados locais ---
+infra/data/
+infra/backups/
+*.sql.gz
+
+# --- SO / editores ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# --- Claude Code (configuração local) ---
+.claude/settings.local.json

@@ -1,0 +1,79 @@
+/*
+ * Design tokens do CRM Integradata.
+ * Cores em canais RGB ("R G B") para o Tailwind aplicar opacidade: bg-brand/10.
+ * Para trocar a cor de marca, altere só --color-brand* aqui.
+ */
+:root {
+  /* Superfícies */
+  --color-bg: 255 255 255; /* #FFFFFF — áreas de trabalho */
+  --color-surface: 250 250 251; /* #FAFAFB — superfícies secundárias */
+  --color-surface-muted: 243 244 246; /* #F3F4F6 — hover, skeleton */
+  --color-border: 237 238 241; /* #EDEEF1 */
+  --color-border-strong: 220 223 229; /* #DCDFE5 */
+
+  /* Texto */
+  --color-fg: 26 29 41; /* #1A1D29 */
+  --color-muted: 91 97 114; /* #5B6172 — AA sobre branco */
+  --color-subtle: 134 141 156; /* #868D9C — só placeholders e detalhes decorativos */
+
+  /* Marca (botão primário, item ativo, links, foco) */
+  --color-brand: 79 70 229; /* #4F46E5 */
+  --color-brand-hover: 67 56 202; /* #4338CA */
+  --color-brand-soft: 238 242 255; /* #EEF2FF */
+  --color-brand-fg: 67 56 202;
+
+  /* Status: fundo pastel + texto escuro */
+  --color-success: 18 183 106;
+  --color-success-soft: 236 253 243;
+  --color-success-fg: 6 118 71;
+  --color-warning: 247 144 9;
+  --color-warning-soft: 255 250 235;
+  --color-warning-fg: 181 71 8;
+  --color-danger: 217 45 32;
+  --color-danger-soft: 254 243 242;
+  --color-danger-fg: 180 35 24;
+  --color-info: 46 144 250;
+  --color-info-soft: 239 248 255;
+  --color-info-fg: 23 92 211;
+
+  /* Forma */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Espaçamento de layout */
+  --space-page-x: 2rem;
+  --sidebar-width: 15rem;
+  --sidebar-width-collapsed: 4.25rem;
+  --topbar-height: 3.5rem;
+
+  /* Sombras: só em popovers e modais, sempre suaves */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04);
+  --shadow-popover: 0 12px 32px -12px rgb(16 24 40 / 0.18), 0 2px 6px -2px rgb(16 24 40 / 0.06);
+
+  /* Movimento */
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  color-scheme: light;
+}
+
+/*
+ * Modo escuro: PREPARADO, mas não entregue nesta fase (nada liga data-theme="dark").
+ * Os valores abaixo são um ponto de partida para quando formos ativá-lo.
+ */
+[data-theme='dark'] {
+  --color-bg: 14 16 22;
+  --color-surface: 20 23 31;
+  --color-surface-muted: 30 34 45;
+  --color-border: 38 42 54;
+  --color-border-strong: 52 57 72;
+  --color-fg: 236 238 243;
+  --color-muted: 160 166 181;
+  --color-subtle: 112 118 134;
+  --color-brand-soft: 35 33 74;
+  --color-brand-fg: 165 160 255;
+  color-scheme: dark;
+}

@@ -44,6 +44,9 @@ class Settings(BaseSettings):
 
     sentry_dsn: str = ""
 
+    # Fuso usado para "hoje", "atrasado" etc. (o servidor roda em UTC).
+    app_timezone: str = "America/Sao_Paulo"
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

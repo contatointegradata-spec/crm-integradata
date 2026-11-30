@@ -56,8 +56,14 @@ def register_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+        errors = jsonable_encoder(exc.errors())
+        for err in errors:
+            # Nossas mensagens (validators.py) já vêm prontas em pt-BR; tira o prefixo do Pydantic.
+            if isinstance(err.get("msg"), str):
+                err["msg"] = err["msg"].removeprefix("Value error, ")
+            err.pop("url", None)
         return JSONResponse(
-            error_body("validation_error", "Dados inválidos.", jsonable_encoder(exc.errors())),
+            error_body("validation_error", "Dados inválidos.", errors),
             status_code=422,
         )
 

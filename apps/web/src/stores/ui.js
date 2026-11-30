@@ -26,6 +26,9 @@ export const useUiStore = defineStore('ui', () => {
   const paletteOpen = ref(false)
   const paletteQuery = ref('')
   const shortcutsOpen = ref(false)
+  // Diálogo global de criação: 'contact' | 'company' | 'task' | null (+ valores iniciais)
+  const createType = ref(null)
+  const createDefaults = ref({})
 
   watch(sidebarCollapsed, (v) => writeBool(SIDEBAR_KEY, v))
 
@@ -43,6 +46,16 @@ export const useUiStore = defineStore('ui', () => {
     paletteOpen.value = false
   }
 
+  function openCreate(type, defaults = {}) {
+    paletteOpen.value = false
+    createDefaults.value = defaults
+    createType.value = type
+  }
+
+  function closeCreate() {
+    createType.value = null
+  }
+
   function openShortcuts() {
     paletteOpen.value = false
     shortcutsOpen.value = true
@@ -54,6 +67,10 @@ export const useUiStore = defineStore('ui', () => {
     paletteOpen,
     paletteQuery,
     shortcutsOpen,
+    createType,
+    createDefaults,
+    openCreate,
+    closeCreate,
     toggleSidebar,
     openPalette,
     closePalette,

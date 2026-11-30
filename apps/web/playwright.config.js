@@ -13,7 +13,12 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: process.env.PW_CHANNEL || undefined,
+        // PW_EXECUTABLE_PATH aponta para um Chromium já instalado (ex.: em containers de CI).
+        launchOptions: { executablePath: process.env.PW_EXECUTABLE_PATH || undefined },
+      },
     },
   ],
 })

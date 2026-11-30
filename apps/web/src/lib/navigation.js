@@ -130,7 +130,7 @@ export const SETTINGS_ITEM = {
   label: 'Configurações',
   icon: Settings,
   hotkey: 's',
-  phase: 3,
+  phase: 1,
   description: 'Perfil, API Keys, webhooks, pipelines, campos personalizados e integrações.',
   planned: ['API Keys com escopos', 'Webhooks de saída com HMAC', 'Log de auditoria'],
 }

@@ -7,14 +7,54 @@ import { useAuthStore } from '@/stores/auth'
 
 const ComingSoonPage = () => import('@/pages/ComingSoonPage.vue')
 
-// Módulos ainda em construção apontam para a tela "em andamento". Conforme cada fase
-// fica pronta, troque o `component` pela página real.
+// Páginas prontas. Módulos sem página aqui apontam para a tela "em andamento".
+const PAGES = {
+  contacts: () => import('@/pages/ContactsPage.vue'),
+  companies: () => import('@/pages/CompaniesPage.vue'),
+  tasks: () => import('@/pages/TasksPage.vue'),
+  settings: () => import('@/pages/SettingsPage.vue'),
+}
+
 const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), SETTINGS_ITEM].map((item) => ({
   path: item.path.slice(1),
   name: item.name,
-  component: ComingSoonPage,
+  component: PAGES[item.name] ?? ComingSoonPage,
   meta: { title: item.label, navItem: item },
 }))
+
+const DuplicatesPage = () => import('@/features/dedupe/DuplicatesPage.vue')
+
+// Rotas de detalhe. As fixas ("duplicados") vêm antes de ":id".
+const detailRoutes = [
+  {
+    path: 'contatos/duplicados',
+    name: 'contact-duplicates',
+    component: DuplicatesPage,
+    props: { entity: 'contacts' },
+    meta: { title: 'Contatos duplicados' },
+  },
+  {
+    path: 'contatos/:id',
+    name: 'contact',
+    component: () => import('@/pages/ContactDetailPage.vue'),
+    props: true,
+    meta: { title: 'Contato' },
+  },
+  {
+    path: 'empresas/duplicadas',
+    name: 'company-duplicates',
+    component: DuplicatesPage,
+    props: { entity: 'companies' },
+    meta: { title: 'Empresas duplicadas' },
+  },
+  {
+    path: 'empresas/:id',
+    name: 'company',
+    component: () => import('@/pages/CompanyDetailPage.vue'),
+    props: true,
+    meta: { title: 'Empresa' },
+  },
+]
 
 export const routes = [
   {
@@ -29,6 +69,7 @@ export const routes = [
     children: [
       { path: '', name: 'today', component: TodayPage, meta: { title: 'Hoje' } },
       ...moduleRoutes,
+      ...detailRoutes,
     ],
   },
   {

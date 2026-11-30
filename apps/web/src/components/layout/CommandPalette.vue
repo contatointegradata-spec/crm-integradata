@@ -1,12 +1,18 @@
 <script setup>
 /**
  * Paleta de comandos (Ctrl/⌘ + K).
- * Fase 0: navegação e ações. Fase 1 em diante: também busca contatos, empresas e contratos.
+ * Navegação, ações e busca de registros (contatos, empresas e tarefas) na API.
  * Padrão ARIA "combobox + listbox": o foco fica no campo e as setas movem a opção ativa.
  */
+import { refDebounced } from '@vueuse/core'
+import { useQuery } from '@tanstack/vue-query'
 import {
   Building2,
+  CircleCheck,
+  Copy,
   CornerDownLeft,
+  Upload,
+  User,
   FileSignature,
   Keyboard,
   ListChecks,
@@ -23,6 +29,7 @@ import KbdKey from '@/components/ui/KbdKey.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { filterCommands, groupCommands } from '@/lib/commands'
+import { searchApi } from '@/lib/crm'
 import { ALL_NAV_ITEMS } from '@/lib/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -55,27 +62,24 @@ const commands = computed(() => [
     group: 'Criar',
     label: 'Novo contato',
     icon: UserPlus,
-    phase: 1,
-    keywords: ['pessoa', 'lead'],
-    run: soon('O cadastro de contatos', 1),
+    keywords: ['novo', 'pessoa', 'lead'],
+    run: () => ui.openCreate('contact'),
   },
   {
     id: 'new:company',
     group: 'Criar',
     label: 'Nova empresa',
     icon: Building2,
-    phase: 1,
     keywords: ['novo', 'cnpj'],
-    run: soon('O cadastro de empresas', 1),
+    run: () => ui.openCreate('company'),
   },
   {
     id: 'new:task',
     group: 'Criar',
     label: 'Nova tarefa',
     icon: ListChecks,
-    phase: 1,
-    keywords: ['novo', 'follow-up'],
-    run: soon('O cadastro de tarefas', 1),
+    keywords: ['novo', 'follow-up', 'ligação', 'reunião'],
+    run: () => ui.openCreate('task'),
   },
   {
     id: 'new:opportunity',
@@ -93,6 +97,22 @@ const commands = computed(() => [
     icon: FileSignature,
     phase: 2,
     run: soon('O módulo de contratos', 2),
+  },
+  {
+    id: 'go:contact-duplicates',
+    group: 'Ações',
+    label: 'Encontrar contatos duplicados',
+    icon: Copy,
+    keywords: ['mesclar', 'deduplicar'],
+    run: () => router.push('/contatos/duplicados'),
+  },
+  {
+    id: 'go:import',
+    group: 'Ações',
+    label: 'Importar contatos (CSV)',
+    icon: Upload,
+    keywords: ['planilha', 'excel'],
+    run: () => router.push('/contatos'),
   },
   {
     id: 'ui:sidebar',
@@ -125,7 +145,52 @@ const commands = computed(() => [
   },
 ])
 
-const results = computed(() => filterCommands(commands.value, query.value))
+// Busca de registros na API (a partir de 2 letras, com debounce).
+const debouncedQuery = refDebounced(query, 180)
+const searchEnabled = computed(() => ui.paletteOpen && debouncedQuery.value.trim().length >= 2)
+const { data: hits } = useQuery({
+  queryKey: computed(() => ['search', debouncedQuery.value.trim()]),
+  queryFn: () => searchApi(debouncedQuery.value.trim()),
+  enabled: searchEnabled,
+  staleTime: 10_000,
+})
+
+const recordCommands = computed(() => {
+  if (!searchEnabled.value || !hits.value) return []
+  const { contacts, companies, tasks } = hits.value
+  return [
+    ...contacts.map((h) => ({
+      id: `contact:${h.id}`,
+      group: 'Contatos',
+      label: h.title,
+      detail: h.subtitle,
+      icon: User,
+      run: () => router.push(`/contatos/${h.id}`),
+    })),
+    ...companies.map((h) => ({
+      id: `company:${h.id}`,
+      group: 'Empresas',
+      label: h.title,
+      detail: h.subtitle,
+      icon: Building2,
+      run: () => router.push(`/empresas/${h.id}`),
+    })),
+    ...tasks.map((h) => ({
+      id: `task:${h.id}`,
+      group: 'Tarefas',
+      label: h.title,
+      detail: h.subtitle,
+      icon: CircleCheck,
+      run: () => router.push('/tarefas?aba=open'),
+    })),
+  ]
+})
+
+// Registros primeiro (já vêm filtrados pela API); depois páginas e ações.
+const results = computed(() => [
+  ...recordCommands.value,
+  ...filterCommands(commands.value, query.value),
+])
 const groups = computed(() => groupCommands(results.value))
 const optionId = (i) => `cmd-option-${i}`
 
@@ -222,7 +287,7 @@ function onKeydown(event) {
               aria-controls="cmd-listbox"
               aria-autocomplete="list"
               :aria-activedescendant="results.length ? optionId(activeIndex) : undefined"
-              placeholder="Buscar páginas e ações…"
+              placeholder="Buscar contatos, empresas, páginas e ações…"
               class="h-14 flex-1 bg-transparent text-[15px] font-light text-fg placeholder:text-subtle focus:outline-none"
               autocomplete="off"
               spellcheck="false"
@@ -268,7 +333,12 @@ function onKeydown(event) {
                   :stroke-width="1.7"
                   aria-hidden="true"
                 />
-                <span class="flex-1 truncate font-normal">{{ cmd.label }}</span>
+                <span class="min-w-0 flex-1 truncate font-normal">
+                  {{ cmd.label }}
+                  <span v-if="cmd.detail" class="ml-1.5 text-xs font-light text-muted">
+                    {{ cmd.detail }}
+                  </span>
+                </span>
                 <StatusBadge v-if="cmd.phase" tone="neutral">Fase {{ cmd.phase }}</StatusBadge>
                 <span v-if="cmd.hint" class="flex gap-1" aria-hidden="true">
                   <KbdKey v-for="k in cmd.hint" :key="k">{{ k }}</KbdKey>
@@ -284,7 +354,7 @@ function onKeydown(event) {
             <div v-if="!results.length" class="px-4 py-10 text-center">
               <p class="text-sm text-fg">Nada encontrado para “{{ query }}”.</p>
               <p class="mt-1 text-xs text-muted">
-                A busca de contatos, empresas e contratos chega na Fase 1.
+                Busque por nome, e-mail, telefone, CNPJ ou cidade.
               </p>
             </div>
           </div>
@@ -296,7 +366,7 @@ function onKeydown(event) {
               ><KbdKey>↑</KbdKey><KbdKey>↓</KbdKey> navegar</span
             >
             <span class="flex items-center gap-1"><KbdKey>↵</KbdKey> abrir</span>
-            <span class="ml-auto hidden sm:inline">Busca de registros: Fase 1</span>
+            <span class="ml-auto hidden sm:inline">Contratos entram na busca na Fase 2</span>
           </footer>
         </div>
       </div>

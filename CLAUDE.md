@@ -38,6 +38,9 @@ Single-tenant: sem multiempresa, cadastro público, billing ou planos.
 `make help` · `make dev` · `make up` · `make test` · `make lint` · `make format` ·
 `make migrate` · `make seed` · `make create-admin email=... name=...` · `make e2e`
 
+Deploy: push na `main` → CI → workflow `Deploy` (SSH, sem registry). Ver `docs/deploy.md`.
+Migrações precisam ser compatíveis com a versão anterior (o rollback só volta o código).
+
 ## Estado atual
 - [x] Fase 0: fundação (auth, layout, paleta Ctrl+K, atalhos, CI, Docker)
 - [ ] Fase 1: núcleo CRM · [ ] Fase 2: pipeline e contratos · [ ] Fase 3: captura e n8n

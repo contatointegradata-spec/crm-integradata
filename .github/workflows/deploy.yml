@@ -1,0 +1,103 @@
+name: Deploy
+
+# Sobe para a VPS automaticamente quando o CI da main passa.
+# Também pode ser disparado à mão em Actions → Deploy → Run workflow.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Build e deploy na VPS
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.CRM_URL }}
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      APP_DIR: /opt/crm-integradata
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Definir a tag da versão
+        run: echo "TAG=${SHA::12}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build API
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/api
+          load: true
+          tags: integradata-crm/api:${{ env.TAG }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build Web
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/web
+          target: prod
+          load: true
+          tags: integradata-crm/web:${{ env.TAG }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - name: Empacotar imagens e arquivos de infra
+        run: |
+          docker save "integradata-crm/api:$TAG" "integradata-crm/web:$TAG" | gzip -1 > crm-images.tar.gz
+          tar czf crm-bundle.tgz docker-compose.yml infra/Caddyfile infra/backup.sh \
+            infra/docker-compose.prod.yml infra/docker-compose.traefik.yml infra/deploy
+          ls -lh crm-images.tar.gz crm-bundle.tgz
+
+      - name: Configurar SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          test -n "$VPS_HOST" -a -n "$VPS_USER" -a -n "$VPS_SSH_KEY" -a -n "$VPS_KNOWN_HOSTS" \
+            || { echo "::error::Faltam secrets do environment 'production' (ver docs/deploy.md)"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # known_hosts fixo: o Actions só conecta se a VPS for mesmo a sua (sem confiar no 1º acesso).
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Enviar para a VPS
+        run: |
+          scp -P "$VPS_PORT" -o BatchMode=yes crm-images.tar.gz crm-bundle.tgz \
+            "$VPS_USER@$VPS_HOST:$APP_DIR/.incoming/"
+
+      - name: Deploy (backup, migrações, health check, rollback automático)
+        run: |
+          ssh -p "$VPS_PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
+            "set -e; cd $APP_DIR && tar xzf .incoming/crm-bundle.tgz && rm -f .incoming/crm-bundle.tgz && bash infra/deploy/remote-deploy.sh $TAG"
+
+      - name: Verificar URL pública
+        if: vars.CRM_URL != ''
+        run: |
+          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "${{ vars.CRM_URL }}/healthz"
+          echo
+          echo "✅ ${{ vars.CRM_URL }} respondendo com a versão $TAG"
+
+      - name: Limpar chave SSH
+        if: always()
+        run: rm -f ~/.ssh/id_ed25519

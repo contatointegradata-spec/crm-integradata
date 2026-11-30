@@ -7,7 +7,7 @@ name: integradata-crm
 
 x-api-common: &api-common
   build: ./apps/api
-  image: integradata-crm/api:local
+  image: integradata-crm/api:${IMAGE_TAG:-local}
   restart: unless-stopped
   env_file: .env
   depends_on:
@@ -74,7 +74,7 @@ services:
     build:
       context: ./apps/web
       target: prod
-    image: integradata-crm/web:local
+    image: integradata-crm/web:${IMAGE_TAG:-local}
     restart: unless-stopped
 
   proxy:

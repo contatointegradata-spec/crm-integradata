@@ -130,18 +130,16 @@ Em andamento (Fase 4). Plano e instruções de conexão em [docs/mcp.md](docs/mc
 
 ## Deploy
 
-O guia completo (`docs/deploy.md`) vem na Fase 5. Resumo do caminho na VPS:
+Deploy contínuo para a VPS: todo push na `main` com CI verde vai para produção, com backup antes,
+migrações automáticas, health check e **rollback automático** se a nova versão não subir.
+Guia completo, incluindo a configuração única da VPS e dos secrets do GitHub: **[docs/deploy.md](docs/deploy.md)**.
 
 ```bash
-git clone <repo> && cd crm-integradata
-cp .env.example .env    # APP_ENV=production, SECRET_KEY forte, senhas, SITE_ADDRESS=seu.dominio
-                        # HTTP_PORT=80, HTTPS_PORT=443 (DNS do domínio apontando para a VPS)
-docker compose up -d --build
-docker compose exec api python -m app.cli create-admin --email voce@... --name "Seu Nome"
+# uma vez: preparar a VPS (detecta Traefik/Nginx existente e gera o .env de produção)
+scp infra/deploy/bootstrap-vps.sh root@<ip-da-vps>:/root/
+ssh root@<ip-da-vps> 'bash /root/bootstrap-vps.sh crm.seudominio.com.br'
+# depois: cadastrar os secrets impressos no GitHub (Environment "production") e dar push
 ```
-
-> Se a VPS já tiver outro proxy ocupando 80/443 (ex.: Traefik do n8n), não publique as portas
-> do serviço `proxy`: encaminhe o domínio do proxy existente para ele. Isso será detalhado na Fase 5.
 
 ## Roadmap
 

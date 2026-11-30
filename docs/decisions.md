@@ -104,3 +104,17 @@ Instaladas as versões estáveis mais recentes no dia: Vue 3.5, Vue Router 5, Pi
 Vitest 5, ESLint 10, FastAPI 0.165, SQLAlchemy 2.0, Pydantic 2.14. O `package-lock.json` trava
 o front; no back os limites ficam no `pyproject.toml` (lock com `pip-tools`/`uv` pode entrar na
 Fase 5, junto do deploy).
+
+## ADR-014 — Deploy por SSH com imagens prontas (sem registry)
+**Data:** 2026-11-29 · **Status:** aceito
+
+O GitHub Actions constrói as imagens (com cache), faz `docker save | gzip`, envia por `scp` para
+a VPS e roda `infra/deploy/remote-deploy.sh` (backup → `up` → espera `/readyz` → rollback se falhar).
+Alternativas descartadas:
+- **GHCR/Docker Hub:** em repositório privado, a cota gratuita de armazenamento/transferência de
+  pacotes é pequena e um bloqueio de cota travaria os deploys; exigiria também token de leitura na VPS.
+- **Build na VPS (git pull):** exigiria deploy key e código-fonte na VPS, e o build (npm, pip)
+  disputaria CPU/memória com o n8n e a Evolution API.
+**Consequência:** cada deploy transfere ~100 MB; a VPS guarda só a versão atual e a anterior
+(rollback instantâneo). O `.env` de produção existe apenas na VPS, criado pelo
+`infra/deploy/bootstrap-vps.sh`, que também detecta se já há Traefik/Nginx nas portas 80/443.

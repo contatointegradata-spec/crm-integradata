@@ -24,8 +24,9 @@ docker compose exec -T postgres \
 echo "Backup criado: $FILE"
 
 # Rotação: remove só arquivos crm-*.sql.gz dentro de infra/backups além dos $KEEP mais novos.
-find "$DIR" -maxdepth 1 -name 'crm-*.sql.gz' -type f -print0 \
-  | xargs -0 ls -1t \
+# O nome tem a data (crm-AAAAMMDD-HHMMSS), então a ordem alfabética é a cronológica.
+find "$DIR" -maxdepth 1 -name 'crm-*.sql.gz' -type f \
+  | sort -r \
   | tail -n +"$((KEEP + 1))" \
   | while IFS= read -r old; do
       rm -f -- "$old"

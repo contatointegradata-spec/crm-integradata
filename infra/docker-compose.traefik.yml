@@ -1,0 +1,31 @@
+# Modo TRAEFIK: para quando a VPS já tem um Traefik ocupando 80/443 (ex.: o do n8n).
+# O Traefik existente cuida do domínio e do HTTPS; o Caddy do CRM só roteia internamente.
+#
+# Ativado pelo .env da VPS:
+#   COMPOSE_FILE=docker-compose.yml:infra/docker-compose.prod.yml:infra/docker-compose.traefik.yml
+#   CRM_DOMAIN=crm.seudominio.com.br
+#   TRAEFIK_NETWORK=<rede docker do Traefik>    (o bootstrap detecta)
+#   TRAEFIK_ENTRYPOINT=websecure                (o bootstrap detecta)
+#   TRAEFIK_CERTRESOLVER=mytlschallenge         (o bootstrap detecta)
+
+services:
+  proxy:
+    ports: !reset []
+    environment:
+      SITE_ADDRESS: ":80"
+    networks:
+      - default
+      - traefik
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK no .env}
+      - traefik.http.routers.integradata-crm.rule=Host(`${CRM_DOMAIN:?defina CRM_DOMAIN no .env}`)
+      - traefik.http.routers.integradata-crm.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}
+      - traefik.http.routers.integradata-crm.tls=true
+      - traefik.http.routers.integradata-crm.tls.certresolver=${TRAEFIK_CERTRESOLVER:-mytlschallenge}
+      - traefik.http.services.integradata-crm.loadbalancer.server.port=80
+
+networks:
+  traefik:
+    external: true
+    name: ${TRAEFIK_NETWORK:?defina TRAEFIK_NETWORK no .env}

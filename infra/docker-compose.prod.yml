@@ -1,0 +1,38 @@
+# Override de PRODUÇÃO (VPS). Ativado pelo COMPOSE_FILE do .env da VPS:
+#   COMPOSE_FILE=docker-compose.yml:infra/docker-compose.prod.yml
+#
+# - As imagens chegam prontas pelo deploy (GitHub Actions -> docker load); nada é construído
+#   nem baixado na VPS (pull_policy: never).
+# - Postgres e Redis não publicam porta nenhuma no host (evita conflito com outros projetos).
+# - Logs com tamanho limitado para não encher o disco.
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    <<: *logging
+    ports: !reset []
+
+  redis:
+    <<: *logging
+    ports: !reset []
+
+  api:
+    <<: *logging
+    pull_policy: never
+
+  worker:
+    <<: *logging
+    pull_policy: never
+
+  web:
+    <<: *logging
+    pull_policy: never
+
+  proxy:
+    <<: *logging

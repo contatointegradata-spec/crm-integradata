@@ -33,6 +33,9 @@ async def test_create_normalizes_and_audits(logged_client: AsyncClient, db: Asyn
     assert body["phones"][0]["phone"] == "+5534999990000"
     assert body["state"] == "MG"
     assert body["status"] == "lead"
+    assert body["owner"]["name"] == "Admin"  # quem cadastrou
+    assert body["consent_status"] == "unknown"
+    assert body["consent_at"] is None
     assert body["company"]["name"] == "Clínica Bella"
     actions = (await db.execute(select(AuditLog.action))).scalars().all()
     assert "contact.created" in actions

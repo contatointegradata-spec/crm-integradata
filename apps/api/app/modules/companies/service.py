@@ -134,7 +134,9 @@ async def _ensure_owner(db: AsyncSession, owner_id: uuid.UUID | None) -> None:
 async def create_company(db: AsyncSession, data: CompanyIn, actor: User | None) -> Company:
     await _ensure_unique_cnpj(db, data.cnpj, None)
     await _ensure_owner(db, data.owner_id)
-    values = data.model_dump(exclude={"tag_ids", "custom_fields"})
+    values = data.model_dump(exclude={"tag_ids", "custom_fields"}, exclude_none=True)
+    if actor:
+        values.setdefault("owner_id", actor.id)  # quem cadastra vira o responsável
     company = Company(**values)
     company.custom_fields = await validate_values(db, "company", data.custom_fields)
     company.tags = await resolve_tags(db, ids=data.tag_ids or [])

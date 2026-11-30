@@ -227,6 +227,10 @@ async def create_contact(
     values = data.model_dump(
         exclude={"emails", "phones", "tag_ids", "custom_fields", "company_name", "company_id"}
     )
+    values = {k: v for k, v in values.items() if v is not None}
+    values.setdefault("consent_status", "unknown")
+    if actor:
+        values.setdefault("owner_id", actor.id)  # quem cadastra vira o responsável
     contact = Contact(**values)
     if contact.consent_status != "unknown" and not contact.consent_at:
         contact.consent_at = datetime.now(UTC)

@@ -32,6 +32,46 @@ curl -c cookies.txt -X POST http://localhost:8080/api/v1/auth/login \
 curl -b cookies.txt -X POST http://localhost:8080/api/v1/auth/logout -H 'X-CSRF-Token: abc...'
 ```
 
+### Endpoints (Fase 1 — núcleo do CRM)
+
+Todos exigem sessão (cookie) e, em escrita, `X-CSRF-Token`. Lista completa com os campos
+em `/docs`.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/contacts` | Lista paginada. Filtros: `q`, `status` (repetível), `tag_id` (repetível), `owner_id`, `company_id`, `city`, `state`, `source`; `sort` = `name`, `-created_at` (padrão), `updated_at`, `last_activity_at` (com `-` = decrescente) |
+| `POST` | `/contacts` | Cria. Duplicado (mesmo e-mail/telefone) → 409 `duplicate_contact` com `details.matches`; `?allow_duplicate=true` cria mesmo assim. `company_name` vincula/cria empresa pelo nome |
+| `GET/PATCH/DELETE` | `/contacts/{id}` | Detalhe, edição parcial, exclusão lógica (lixeira) |
+| `POST` | `/contacts/{id}/restore` | Desfaz a exclusão |
+| `GET` | `/contacts/{id}/timeline` | Timeline (paginada por cursor, mais recente primeiro) |
+| `POST` | `/contacts/bulk` | `{ids, action}` com `action` = `delete`, `restore`, `add_tags`, `remove_tags`, `set_owner`, `set_status` |
+| `GET` | `/contacts/export.csv` | CSV (`;`, UTF-8 com BOM) com os mesmos filtros da lista |
+| `GET` | `/duplicates/contacts` | Grupos de possíveis duplicados com o motivo (`email`, `phone`, `name`) |
+| `POST` | `/contacts/merge` | `{target_id, source_ids}`: mescla tudo no `target` |
+| — | `/companies...` | Mesmas rotas de contatos (`/companies`, `/{id}`, `/restore`, `/timeline`, `/bulk`, `/export.csv`, `/merge`, `/duplicates/companies`). CNPJ duplicado → 409 `duplicate_cnpj` |
+| `POST/PATCH/DELETE` | `/activities[/{id}]` | Nota, ligação, reunião, e-mail ou WhatsApp na timeline (`kind`, `body`, `contact_id`/`company_id`) |
+| `GET` | `/tasks` | Filtros: `status` (`open` padrão, `done`, `canceled`), `due` (`overdue`, `today`, `today_or_overdue`, `week`, `upcoming`, `no_date`), `contact_id`, `company_id`, `assignee_id`, `kind` |
+| `POST/PATCH/DELETE` | `/tasks[/{id}]` | Criar, editar, excluir (lixeira). `due_date` + `due_time` opcional, no fuso `APP_TIMEZONE` |
+| `POST` | `/tasks/{id}/complete` · `/reopen` · `/restore` | Concluir (gera a próxima se for recorrente e registra na timeline), reabrir, desfazer exclusão |
+| `GET` | `/today` | Números do dia, agenda (hoje + atrasadas) e contatos recentes |
+| `GET` | `/search?q=` | Busca global: contatos, empresas e tarefas (sem acento; aceita erro de digitação no Postgres) |
+| `GET/POST/PATCH/DELETE` | `/tags[/{id}]` | Tags (a listagem traz o uso) |
+| `GET/POST/PATCH/DELETE` | `/custom-fields[/{id}]` | Campos personalizados (`?entity=contact`) |
+| `POST` | `/imports/{contacts|companies}` | Importação: `{rows, dry_run, on_duplicate, tags, status}` → relatório por linha |
+| `GET` | `/users` | Usuários ativos (para "responsável") |
+
+Exemplo: criar um contato com `curl` (depois do login acima):
+
+```bash
+curl -b cookies.txt -X POST http://localhost:8080/api/v1/contacts \
+  -H 'Content-Type: application/json' -H 'X-CSRF-Token: abc...' \
+  -d '{"name":"Ana Souza","emails":[{"email":"ana@exemplo.com"}],
+       "phones":[{"phone":"(34) 99999-0000","is_whatsapp":true}],"company_name":"Clínica Bella"}'
+```
+
+Telefones são gravados em E.164 (`+5534999990000`), CNPJ só com dígitos/letras (aceita o
+formato alfanumérico de 2026), e-mails em minúsculas, Instagram sem `@`.
+
 ## Erros
 
 Toda falha tem o mesmo formato:
@@ -45,8 +85,9 @@ Toda falha tem o mesmo formato:
 | 401 | `not_authenticated`, `invalid_credentials` |
 | 403 | `csrf_failed`, `forbidden` |
 | 404 | `not_found` |
-| 409 | `email_taken` |
-| 422 | `validation_error` (em `details` vai a lista de campos), `weak_password` |
+| 400 | `invalid_cursor` |
+| 409 | `email_taken`, `duplicate_contact`, `duplicate_cnpj`, `tag_exists`, `key_taken` |
+| 422 | `validation_error` (em `details` vai a lista de campos), `invalid_custom_fields` (em `details`: `{chave: mensagem}`), `weak_password` |
 | 429 | `rate_limited` (com header `Retry-After`) |
 | 500 | `internal_error` |
 
@@ -57,8 +98,13 @@ Toda falha tem o mesmo formato:
 Toda resposta tem `X-Request-ID`. Se o cliente mandar um, ele é reaproveitado. O mesmo ID
 aparece nos logs JSON da API, facilitando a investigação de erros.
 
-## Próximas convenções (Fase 1+)
+## Paginação, filtros e ordenação
 
-- Paginação por cursor: `?limit=50&cursor=<opaco>` → `{ items, next_cursor }`.
-- Filtros por query string; ordenação com `?sort=-created_at`.
-- `Idempotency-Key` nos endpoints de captura (Fase 3).
+- Paginação por cursor: `?limit=50&cursor=<opaco>` → `{ items, next_cursor }`
+  (`next_cursor` nulo = acabou). Não monte o cursor à mão; use o que a API devolveu.
+- Filtros por query string; listas repetem a chave (`?status=lead&status=customer`).
+- Ordenação com `?sort=campo` (crescente) ou `?sort=-campo` (decrescente).
+
+## Próximas convenções (Fase 3)
+
+- `Idempotency-Key` nos endpoints de captura.

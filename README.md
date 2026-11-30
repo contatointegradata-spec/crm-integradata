@@ -3,7 +3,7 @@
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
 contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
 
-> **Status:** Fase 0 (fundação) concluída. Ver [roadmap](#roadmap).
+> **Status:** Fase 1 (núcleo do CRM) concluída. Ver [roadmap](#roadmap).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
 | Camada | Tecnologia |
@@ -42,7 +42,8 @@ make seed                     # cria o admin de desenvolvimento
 ```
 
 Acesse **http://localhost:8080** e entre com `admin@integradata.local` / `admin-dev-12345`
-(definidos em `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
+(definidos em `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). O seed também cria empresas,
+contatos e tarefas de exemplo em pt-BR (só se o banco estiver vazio).
 
 | URL | O quê |
 |---|---|
@@ -97,6 +98,7 @@ Todas estão documentadas em [`.env.example`](.env.example). As principais:
 |---|---|
 | `APP_ENV` | `development` / `production` |
 | `SECRET_KEY` | Chave secreta. **Obrigatório trocar em produção** (a API não sobe com o valor de exemplo) |
+| `APP_TIMEZONE` | Fuso do negócio para "hoje"/"atrasada" nas tarefas (padrão `America/Sao_Paulo`) |
 | `POSTGRES_*`, `DATABASE_URL` | Banco de dados |
 | `REDIS_URL` | Redis (fila de jobs) |
 | `SITE_ADDRESS` | `:80` local; o domínio em produção (HTTPS automático) |
@@ -110,11 +112,33 @@ Todas estão documentadas em [`.env.example`](.env.example). As principais:
 make lint   # ruff + mypy + eslint + prettier
 make test   # pytest (SQLite em memória) + vitest
 PW_CHANNEL=chrome make e2e   # E2E usando o Google Chrome instalado
+# ou, com um Chromium já instalado: PW_EXECUTABLE_PATH=/caminho/do/chromium make e2e
 ```
 
 O CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) roda em todo push e PR: lint, tipos,
 testes do back em SQLite **e** em Postgres, validação das migrações (sobe/desce), testes e
 build do front, validação do compose e build das imagens Docker.
+
+## O que já dá para fazer (Fase 1)
+
+- **Contatos e empresas**: cadastro rápido (diálogo) e ficha completa com **edição inline**
+  (Enter salva, Esc cancela); vários e-mails/telefones com flag WhatsApp (link direto `wa.me`);
+  status de relacionamento; responsável; LGPD (base legal, opt-in/opt-out com data); CNPJ validado
+  (inclusive o alfanumérico); empresa vinculada (ou criada) pelo nome.
+- **Listas** com busca sem acento (nome, e-mail, telefone, CNPJ, cidade), filtros na URL, visões
+  salvas, ordenação, rolagem infinita, seleção em massa (tags, status, excluir com **desfazer**)
+  e painel lateral para ver/editar sem sair da lista.
+- **Tags** e **campos personalizados** (texto, número, moeda, data, lista, multisseleção, sim/não,
+  URL) em Configurações.
+- **Timeline** unificada (notas, ligações, reuniões, e-mails, WhatsApp e eventos automáticos);
+  a da empresa inclui a dos contatos dela.
+- **Tarefas** com tipo, prioridade, prazo (data + hora), recorrência e vínculo a contato/empresa;
+  concluir com um clique registra na timeline. Tela **Hoje** com números do dia e agenda.
+- **Importar CSV** (mapeamento de colunas, pré-visualização com erros por linha, pular/atualizar
+  duplicados) e **exportar CSV** pronto para o Excel.
+- **Duplicados**: encontra por e-mail, telefone, CNPJ ou nome parecido e **mescla** escolhendo o
+  registro que fica.
+- **Busca global** na paleta `Ctrl/⌘ + K` (contatos, empresas e tarefas).
 
 ## Interface
 
@@ -139,7 +163,7 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 ## Roadmap
 
 - [x] **Fase 0 — Fundação:** monorepo, Docker, CI, login, layout, paleta de comandos, atalhos
-- [ ] **Fase 1 — Núcleo CRM:** contatos, empresas, tags, campos personalizados, timeline, tarefas, CSV, deduplicação, busca
+- [x] **Fase 1 — Núcleo CRM:** contatos, empresas, tags, campos personalizados, timeline, tarefas, CSV, deduplicação, busca
 - [ ] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
 - [ ] **Fase 3 — Captura e Integrações:** webhooks, formulários, API Keys, automações, n8n
 - [ ] **Fase 4 — MCP e Busca de leads com IA**

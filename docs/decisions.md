@@ -129,3 +129,77 @@ O CRM segue o mesmo padrão: o Caddy interno entra nessa rede com o apelido `int
 `nginx -t` e restauração automática. Os secrets do GitHub seguem o padrão dos outros repositórios
 (`VPS_HOST`, `VPS_USER=root`, `VPS_SSH_KEY`). O transporte das imagens continua por SSH (ADR-014),
 sem GHCR, porque o CRM é privado e não deve consumir a cota de pacotes privados da conta.
+
+## ADR-016 — E-mails e telefones em tabelas próprias; campos personalizados em JSON
+**Data:** 2026-11-30 · **Status:** aceito
+
+Contato tem vários e-mails e telefones (`contact_emails`, `contact_phones`), cada um com índice:
+a deduplicação, a importação e a captura (Fase 3) procuram "quem tem este e-mail/telefone"
+direto no banco. Telefones são gravados em **E.164** (`+5534999990000`), e-mails em minúsculas.
+Já os **campos personalizados** ficam numa coluna JSON (`custom_fields`) de cada registro, com a
+definição (tipo, opções, obrigatório) em `custom_field_definitions`. A validação/conversão
+(ex.: "1.234,56" → 1234.56, "31/12/2026" → 2026-12-31) é feita no service.
+**Consequência:** filtrar por campo personalizado exige consulta JSON (fica para quando houver
+necessidade real); a chave do campo (`key`) não muda depois de criada.
+
+## ADR-017 — Busca por `search_text` normalizado + pg_trgm
+**Data:** 2026-11-30 · **Status:** aceito
+
+Cada contato/empresa guarda um `search_text` sem acentos e em minúsculas (nome, e-mails,
+telefones com e sem DDI, CNPJ formatado e cru, cidade, empresa...). A busca exige que todas as
+palavras apareçam (`LIKE`), o que funciona igual no SQLite dos testes. No Postgres há índice
+GIN trigram nessa coluna e a busca global também aceita erros de digitação (`word_similarity`).
+Alternativa descartada: extensão `unaccent` + full-text, que não roda no SQLite e complica os testes.
+
+## ADR-018 — CSV lido no navegador; API recebe linhas mapeadas com pré-visualização
+**Data:** 2026-11-30 · **Status:** aceito
+
+O front lê o arquivo (detecta `;`/`,`, UTF-8 ou Windows-1252), o usuário mapeia as colunas e a
+API recebe JSON `{rows, dry_run, on_duplicate}`. Com `dry_run=true` tudo é validado e revertido:
+o relatório mostra o que seria criado/atualizado/pulado e os erros por linha. Cada linha roda num
+SAVEPOINT, então uma linha ruim não derruba as outras. Limite de 5.000 linhas por envio.
+**Consequência:** sem upload de arquivo no servidor (nada de multipart/arquivos temporários).
+Importações maiores podem virar job no ARQ depois.
+
+## ADR-019 — "Visões" (filtros salvos) no navegador
+**Data:** 2026-11-30 · **Status:** aceito (provisório)
+
+Com um único usuário, salvar visões no `localStorage` resolve sem tabela nova. Os filtros
+também ficam na URL, então dá para favoritar/compartilhar uma lista filtrada.
+**Consequência:** visões não acompanham o usuário em outro computador; quando houver mais
+pessoas usando, migra-se para uma tabela `saved_views`.
+
+## ADR-020 — Prazo de tarefa como data + hora opcional, no fuso do negócio
+**Data:** 2026-11-30 · **Status:** aceito
+
+`due_date` (DATE) + `due_time` (TIME, opcional) em vez de um timestamp: uma tarefa "para hoje"
+não muda de dia por conversão de fuso. "Hoje", "atrasada" e a recorrência usam
+`APP_TIMEZONE` (padrão `America/Sao_Paulo`), não o UTC do servidor. Concluir uma tarefa
+recorrente cria a próxima a partir do **prazo** (pulando datas já passadas).
+
+## ADR-021 — Deduplicação por critérios exatos + nome parecido, mescla manual
+**Data:** 2026-11-30 · **Status:** aceito
+
+Grupos de duplicados vêm de mesmo e-mail/telefone (contatos), mesmo CNPJ/telefone/place_id
+(empresas) e nome parecido (`similarity ≥ 0,6` no Postgres; nome idêntico sem acento no
+SQLite). Empresas com nome parecido só contam na mesma cidade. A mescla é sempre manual: o
+usuário escolhe o registro que fica; campos vazios dele são preenchidos pelos outros, listas
+(e-mails, telefones, tags) são somadas, timeline e tarefas são movidas, e os outros vão para a
+lixeira. Em LGPD, **opt-out sempre vence** na mescla.
+**Consequência:** a comparação de nomes é O(n²); acima de 20 mil registros ela é pulada
+(ficam só os critérios exatos) até virar um job em segundo plano.
+
+## ADR-022 — CNPJ alfanumérico
+**Data:** 2026-11-30 · **Status:** aceito
+
+Desde julho/2026 a Receita emite CNPJ com letras nas 12 primeiras posições. A validação aceita
+os dois formatos (mesmo módulo 11, valor do caractere = código ASCII − 48) e a coluna guarda
+14 caracteres sem máscara.
+
+## ADR-023 — Componentes próprios também na Fase 1 (revê ADR-004)
+**Data:** 2026-11-30 · **Status:** aceito
+
+Os componentes que a Fase 1 pediu (select, combobox de empresa, seletor de tags, painel lateral,
+edição inline, tabela) ficaram simples o bastante para escrever à mão com `<select>` e
+`<input type="date">` nativos, mantendo o visual leve e sem dependência nova. Radix Vue continua
+a opção quando surgir algo realmente complexo (date-range, menu de contexto, drag & drop da Fase 2).

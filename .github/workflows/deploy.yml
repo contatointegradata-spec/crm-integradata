@@ -64,7 +64,8 @@ jobs:
         run: |
           docker save "integradata-crm/api:$TAG" "integradata-crm/web:$TAG" | gzip -1 > crm-images.tar.gz
           tar czf crm-bundle.tgz docker-compose.yml infra/Caddyfile infra/backup.sh \
-            infra/docker-compose.prod.yml infra/docker-compose.traefik.yml infra/deploy
+            infra/docker-compose.prod.yml infra/docker-compose.traefik.yml \
+            infra/docker-compose.nginx.yml infra/deploy
           ls -lh crm-images.tar.gz crm-bundle.tgz
 
       - name: Configurar SSH
@@ -72,13 +73,18 @@ jobs:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
         run: |
-          test -n "$VPS_HOST" -a -n "$VPS_USER" -a -n "$VPS_SSH_KEY" -a -n "$VPS_KNOWN_HOSTS" \
-            || { echo "::error::Faltam secrets do environment 'production' (ver docs/deploy.md)"; exit 1; }
+          test -n "$VPS_HOST" -a -n "$VPS_USER" -a -n "$VPS_SSH_KEY" \
+            || { echo "::error::Defina os secrets VPS_HOST, VPS_USER e VPS_SSH_KEY (ver docs/deploy.md)"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          # known_hosts fixo: o Actions só conecta se a VPS for mesmo a sua (sem confiar no 1º acesso).
-          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          if [ -n "$VPS_KNOWN_HOSTS" ]; then
+            # known_hosts fixo: só conecta se a VPS for mesmo a sua.
+            printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::VPS_KNOWN_HOSTS não definido; lendo a chave da VPS agora (ssh-keyscan)."
+            ssh-keyscan -p "$VPS_PORT" -t ed25519,ecdsa "$VPS_HOST" > ~/.ssh/known_hosts 2>/dev/null
+          fi
           chmod 644 ~/.ssh/known_hosts
 
       - name: Enviar para a VPS

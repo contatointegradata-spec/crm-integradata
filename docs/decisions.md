@@ -118,3 +118,14 @@ Alternativas descartadas:
 **Consequência:** cada deploy transfere ~100 MB; a VPS guarda só a versão atual e a anterior
 (rollback instantâneo). O `.env` de produção existe apenas na VPS, criado pelo
 `infra/deploy/bootstrap-vps.sh`, que também detecta se já há Traefik/Nginx nas portas 80/443.
+
+## ADR-015 — Encaixe no nginx compartilhado da VPS
+**Data:** 2026-11-29 · **Status:** aceito
+
+A VPS da Integradata já tem o `clinicmedia_nginx` (80/443) servindo vários projetos pela rede
+Docker `integradata_proxy`, com os blocos de cada domínio em `/root/clinicmedia/nginx.conf`.
+O CRM segue o mesmo padrão: o Caddy interno entra nessa rede com o apelido `integradata-crm`
+(sem publicar portas) e `infra/deploy/setup-crm-nginx.sh` insere o bloco do domínio, com backup,
+`nginx -t` e restauração automática. Os secrets do GitHub seguem o padrão dos outros repositórios
+(`VPS_HOST`, `VPS_USER=root`, `VPS_SSH_KEY`). O transporte das imagens continua por SSH (ADR-014),
+sem GHCR, porque o CRM é privado e não deve consumir a cota de pacotes privados da conta.

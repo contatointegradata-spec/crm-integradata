@@ -134,12 +134,7 @@ Deploy contínuo para a VPS: todo push na `main` com CI verde vai para produçã
 migrações automáticas, health check e **rollback automático** se a nova versão não subir.
 Guia completo, incluindo a configuração única da VPS e dos secrets do GitHub: **[docs/deploy.md](docs/deploy.md)**.
 
-```bash
-# uma vez: preparar a VPS (detecta Traefik/Nginx existente e gera o .env de produção)
-scp infra/deploy/bootstrap-vps.sh root@<ip-da-vps>:/root/
-ssh root@<ip-da-vps> 'bash /root/bootstrap-vps.sh crm.seudominio.com.br'
-# depois: cadastrar os secrets impressos no GitHub (Environment "production") e dar push
-```
+Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da VPS (rede `integradata_proxy`).
 
 ## Roadmap
 

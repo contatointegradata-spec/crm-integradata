@@ -21,64 +21,79 @@ git push main ──► CI (lint, testes, build) ──verde──► Deploy
 - O deploy roda sozinho a cada push na `main` com CI verde, ou à mão em
   **Actions → Deploy → Run workflow**.
 
-## Configuração (uma vez só)
+## Configuração (uma vez só) — VPS da Integradata
 
-### 1. Domínio
+A VPS já tem o nginx compartilhado **`clinicmedia_nginx`** nas portas 80/443 (n8n, Evolution,
+ClinicPro, site...). O CRM segue o mesmo padrão dos outros projetos:
 
-Escolha um subdomínio (ex.: `crm.integradata.com.br`) e crie no painel DNS um registro **A**
-apontando para o IP da VPS (`2.25.185.223`). A propagação costuma levar minutos.
+- O container `proxy` do CRM **não abre porta**. Ele entra na rede `integradata_proxy` com o apelido
+  `integradata-crm`, e o nginx encaminha `crm.integradata.app.br` para ele.
+- O bloco do domínio é inserido em `/root/clinicmedia/nginx.conf` por
+  `infra/deploy/setup-crm-nginx.sh`, que faz backup, valida com `nginx -t` e desfaz sozinho se algo falhar.
+- O certificado usa o certbot em container e as pastas `/opt/integradata-automation/certbot/`.
+  O cron de renovação diária que já existe cobre o novo certificado.
 
-### 2. Preparar a VPS
+O DNS `crm.integradata.app.br → 2.25.185.223` já existe.
 
-Do seu computador, na pasta do projeto:
+### 1. Enviar os scripts e preparar a VPS (do seu Mac)
 
 ```bash
-scp infra/deploy/bootstrap-vps.sh root@2.25.185.223:/root/
-ssh root@2.25.185.223 'bash /root/bootstrap-vps.sh crm.integradata.com.br'
+cd "/Users/kelvenpereiradasilva/Documents/crm - integradata"
+scp infra/deploy/bootstrap-vps.sh infra/deploy/setup-crm-nginx.sh root@2.25.185.223:/root/
+ssh root@2.25.185.223 'bash /root/bootstrap-vps.sh crm.integradata.app.br'
 ```
 
-O script:
-- confere o Docker, cria o usuário **`deploy`** (grupo docker) e a pasta `/opt/crm-integradata`;
-- gera uma **chave SSH exclusiva** para o GitHub Actions;
-- **detecta quem já usa as portas 80/443** e escolhe o modo:
+O bootstrap detecta o `clinicmedia_nginx` (modo `nginx`) e cria `/opt/crm-integradata` com o `.env`
+de produção, incluindo `SECRET_KEY` e senha do Postgres aleatórias. No final ele imprime o que cadastrar no GitHub.
 
-| Modo | Quando | Quem faz o HTTPS |
+### 2. Domínio e HTTPS no nginx (na VPS)
+
+```bash
+bash /root/setup-crm-nginx.sh http
+EMAIL=contatointegradata@gmail.com bash /root/setup-crm-nginx.sh cert
+bash /root/setup-crm-nginx.sh https
+```
+
+Até o primeiro deploy, `https://crm.integradata.app.br` responde **502**, o que é normal.
+
+### 3. Secrets e variables no GitHub
+
+Repositório do CRM → **Settings → Secrets and variables → Actions**:
+
+| Aba | Nome | Valor |
 |---|---|---|
-| `traefik` | Já existe um container Traefik (ex.: o do n8n da Hostinger) | O Traefik existente, via labels |
-| `external` | Outro serviço (Nginx/Apache no host) usa 80/443 | O seu proxy → `http://127.0.0.1:8080` |
-| `caddy` | Portas 80/443 livres | O Caddy do CRM (Let's Encrypt automático) |
-
-Para forçar um modo: `PROXY_MODE=caddy bash /root/bootstrap-vps.sh crm.integradata.com.br`.
-
-- gera `/opt/crm-integradata/.env` com `SECRET_KEY` e senha do Postgres aleatórias;
-- no final, **imprime exatamente o que cadastrar no GitHub**.
-
-### 3. Cadastrar no GitHub
-
-Repositório → **Settings → Environments → New environment** → `production`.
-
-| Tipo | Nome | Valor |
-|---|---|---|
-| Secret | `VPS_HOST` | `2.25.185.223` |
-| Secret | `VPS_PORT` | `22` (ou a porta SSH da VPS) |
-| Secret | `VPS_USER` | `deploy` |
-| Secret | `VPS_SSH_KEY` | conteúdo de `/root/crm-github-actions-key` na VPS (com `BEGIN`/`END`) |
-| Secret | `VPS_KNOWN_HOSTS` | as linhas impressas pelo bootstrap |
-| Variable | `CRM_URL` | `https://crm.integradata.com.br` |
-
-Dica: em **Deployment protection rules** você pode exigir sua aprovação antes de cada deploy.
-
-Depois de copiar a chave privada, apague-a da VPS: `shred -u /root/crm-github-actions-key`.
+| Secrets | `VPS_HOST` | `2.25.185.223` |
+| Secrets | `VPS_USER` | `root` |
+| Secrets | `VPS_SSH_KEY` | a mesma chave dos outros projetos (`cat /root/.ssh/github_actions_site`) |
+| Secrets | `VPS_KNOWN_HOSTS` | *(opcional, recomendado)* linhas impressas pelo bootstrap |
+| Variables | `CRM_URL` | `https://crm.integradata.app.br` |
 
 ### 4. Primeiro deploy
 
-Faça push na `main` (ou rode **Actions → Deploy → Run workflow**). Ao terminar, crie seu usuário:
+`git push` na `main`, ou **Actions → Deploy → Run workflow**. Quando terminar, crie seu usuário:
 
 ```bash
 ssh root@2.25.185.223
 cd /opt/crm-integradata
 docker compose exec api python -m app.cli create-admin --email voce@integradata.com.br --name "Seu Nome"
 ```
+
+> ⚠️ O `/root/clinicmedia/nginx.conf` pertence ao projeto ClinicPro. Se um deploy dele sobrescrever
+> o arquivo, o CRM (e o site) saem do ar. Para voltar: `bash /root/setup-crm-nginx.sh https`.
+> A solução definitiva é levar os blocos para o `nginx.conf` do repositório do ClinicPro.
+
+### Outros cenários (outra VPS)
+
+O bootstrap escolhe o modo sozinho. Para forçar um: `PROXY_MODE=... bash bootstrap-vps.sh dominio`.
+
+| Modo | Quando | Quem faz o HTTPS |
+|---|---|---|
+| `nginx` | nginx em container nas portas 80/443 (o caso desta VPS) | o nginx existente, via `setup-crm-nginx.sh` |
+| `traefik` | Traefik em container (ex.: template do n8n da Hostinger) | o Traefik existente, via labels |
+| `external` | nginx/Apache instalado no host | o seu proxy → `http://127.0.0.1:8080` |
+| `caddy` | portas 80/443 livres | o Caddy do CRM (Let's Encrypt automático) |
+
+Com `DEPLOY_USER=deploy`, o bootstrap cria um usuário dedicado e uma chave SSH só para o CRM.
 
 ## Operação no dia a dia (na VPS)
 

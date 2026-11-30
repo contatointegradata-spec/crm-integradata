@@ -1,0 +1,27 @@
+# Modo NGINX COMPARTILHADO: a VPS já tem um nginx em container (ex.: clinicmedia_nginx)
+# ocupando 80/443 e cuidando do HTTPS de vários projetos.
+#
+# O Caddy do CRM não publica porta nenhuma: ele entra na rede Docker do nginx com um
+# apelido único (PROXY_ALIAS), e o nginx encaminha o domínio para http://<alias>:80.
+# O bloco do nginx é criado por infra/deploy/setup-crm-nginx.sh.
+#
+# Ativado pelo .env da VPS:
+#   COMPOSE_FILE=docker-compose.yml:infra/docker-compose.prod.yml:infra/docker-compose.nginx.yml
+#   PROXY_NETWORK=integradata_proxy
+#   PROXY_ALIAS=integradata-crm
+
+services:
+  proxy:
+    ports: !reset []
+    environment:
+      SITE_ADDRESS: ":80"
+    networks:
+      default:
+      shared_proxy:
+        aliases:
+          - ${PROXY_ALIAS:-integradata-crm}
+
+networks:
+  shared_proxy:
+    external: true
+    name: ${PROXY_NETWORK:-integradata_proxy}

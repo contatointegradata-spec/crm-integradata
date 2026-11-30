@@ -89,20 +89,33 @@ jobs:
 
       - name: Enviar para a VPS
         run: |
+          ssh -p "$VPS_PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" "mkdir -p $APP_DIR/.incoming"
           scp -P "$VPS_PORT" -o BatchMode=yes crm-images.tar.gz crm-bundle.tgz \
             "$VPS_USER@$VPS_HOST:$APP_DIR/.incoming/"
 
       - name: Deploy (backup, migrações, health check, rollback automático)
+        env:
+          CRM_URL: ${{ vars.CRM_URL }}
         run: |
+          # Domínio vem da variable CRM_URL (ex.: https://crm.integradata.app.br)
+          CRM_DOMAIN="${CRM_URL#*://}"; CRM_DOMAIN="${CRM_DOMAIN%%/*}"
+          [[ "$CRM_DOMAIN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] \
+            || { echo "::error::Defina a variable CRM_URL (ex.: https://crm.integradata.app.br)"; exit 1; }
+          # Na primeira vez (sem .env na VPS) roda o bootstrap: detecta o proxy e gera o .env.
           ssh -p "$VPS_PORT" -o BatchMode=yes "$VPS_USER@$VPS_HOST" \
-            "set -e; cd $APP_DIR && tar xzf .incoming/crm-bundle.tgz && rm -f .incoming/crm-bundle.tgz && bash infra/deploy/remote-deploy.sh $TAG"
+            "set -e; cd $APP_DIR && tar xzf .incoming/crm-bundle.tgz && rm -f .incoming/crm-bundle.tgz \
+             && { [ -f .env ] || bash infra/deploy/bootstrap-vps.sh $CRM_DOMAIN; } \
+             && bash infra/deploy/remote-deploy.sh $TAG"
 
       - name: Verificar URL pública
         if: vars.CRM_URL != ''
         run: |
-          curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "${{ vars.CRM_URL }}/healthz"
-          echo
-          echo "✅ ${{ vars.CRM_URL }} respondendo com a versão $TAG"
+          if curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "${{ vars.CRM_URL }}/healthz"; then
+            echo; echo "✅ ${{ vars.CRM_URL }} respondendo com a versão $TAG"
+          else
+            # O CRM subiu (o health check interno passou), mas o domínio ainda não chega nele.
+            echo "::warning::CRM no ar na VPS, mas ${{ vars.CRM_URL }} não respondeu. Configure o nginx: bash /opt/crm-integradata/infra/deploy/setup-crm-nginx.sh http | cert | https"
+          fi
 
       - name: Limpar chave SSH
         if: always()

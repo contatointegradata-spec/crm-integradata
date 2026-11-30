@@ -26,6 +26,10 @@ Single-tenant: sem multiempresa, cadastro público, billing ou planos.
 - Postgres 16 (pg_trgm, pgvector), Redis, Caddy, Docker Compose (`docker-compose.yml` na raiz).
 
 ## Convenções
+- Front: chamadas da API em `src/lib/crm.js`; chaves do TanStack Query `['contacts', 'list', filtros]`,
+  `['contacts', id]`, `['contacts', id, 'timeline']`. Componentes de domínio em `src/features/<m>/`.
+- Validação BR (telefone E.164, CNPJ, UF, CEP, URL) em `app/core/validators.py` / `app/core/text.py`.
+- Listas: paginação por cursor (`app/core/pagination.py`), busca por `search_text` normalizado.
 - Erros da API: `AppError(status, code, message)` → `{code, message, details}`.
 - Rotas protegidas: `Depends(get_current_user)`; CSRF exigido automaticamente em métodos de escrita.
 - Entidades principais: UUID, `created_at/updated_at`, soft delete (`deleted_at`), auditoria via
@@ -43,5 +47,6 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 
 ## Estado atual
 - [x] Fase 0: fundação (auth, layout, paleta Ctrl+K, atalhos, CI, Docker)
-- [ ] Fase 1: núcleo CRM · [ ] Fase 2: pipeline e contratos · [ ] Fase 3: captura e n8n
+- [x] Fase 1: núcleo CRM (contatos, empresas, tags, campos personalizados, timeline, tarefas,
+  CSV, duplicados, busca) · [ ] Fase 2: pipeline e contratos · [ ] Fase 3: captura e n8n
 - [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy

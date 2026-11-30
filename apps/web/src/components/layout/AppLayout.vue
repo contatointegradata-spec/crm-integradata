@@ -5,6 +5,7 @@ import { useRoute } from 'vue-router'
 import AppSidebar from '@/components/layout/AppSidebar.vue'
 import AppTopbar from '@/components/layout/AppTopbar.vue'
 import CommandPalette from '@/components/layout/CommandPalette.vue'
+import GlobalCreate from '@/components/layout/GlobalCreate.vue'
 import ShortcutsDialog from '@/components/layout/ShortcutsDialog.vue'
 import { useGlobalHotkeys } from '@/composables/useGlobalHotkeys'
 import { useUiStore } from '@/stores/ui'
@@ -65,4 +66,5 @@ watch(
 
   <CommandPalette />
   <ShortcutsDialog />
+  <GlobalCreate />
 </template>

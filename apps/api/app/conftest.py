@@ -15,6 +15,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -41,6 +42,9 @@ async def engine() -> AsyncIterator[AsyncEngine]:
     kwargs = {"poolclass": StaticPool} if url.startswith("sqlite") else {}
     eng = create_async_engine(url, **kwargs)
     async with eng.begin() as conn:
+        if eng.dialect.name == "postgresql":
+            # Os índices trigram (busca) dependem da extensão; nas migrações ela vem da 0001.
+            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm"))
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield eng

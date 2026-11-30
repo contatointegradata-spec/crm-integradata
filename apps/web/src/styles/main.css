@@ -112,3 +112,12 @@
   opacity: 0;
   transform: translateY(8px);
 }
+
+.slide-right-enter-active,
+.slide-right-leave-active {
+  transition: transform var(--duration-base) var(--ease-out);
+}
+.slide-right-enter-from,
+.slide-right-leave-to {
+  transform: translateX(100%);
+}

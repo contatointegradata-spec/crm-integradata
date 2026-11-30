@@ -15,7 +15,7 @@ export default [
     },
     rules: {
       'vue/multi-word-component-names': 'off',
-      'no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
   },
   {

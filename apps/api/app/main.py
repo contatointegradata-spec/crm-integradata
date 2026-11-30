@@ -15,8 +15,19 @@ from app.core.config import get_settings
 from app.core.errors import register_error_handlers
 from app.core.logging import request_id_var, setup_logging
 from app.core.rate_limit import SlidingWindowLimiter
+from app.modules.activities.router import router as activities_router
 from app.modules.auth.router import router as auth_router
+from app.modules.companies.router import router as companies_router
+from app.modules.contacts.router import router as contacts_router
+from app.modules.custom_fields.router import router as custom_fields_router
+from app.modules.dedupe.router import router as dedupe_router
 from app.modules.health.router import router as health_router
+from app.modules.imports.router import router as imports_router
+from app.modules.search.router import router as search_router
+from app.modules.tags.router import router as tags_router
+from app.modules.tasks.router import router as tasks_router
+from app.modules.today.router import router as today_router
+from app.modules.users.router import router as users_router
 
 logger = logging.getLogger("app.access")
 
@@ -45,7 +56,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version="0.2.0",
         description="API interna do CRM Integradata.",
         docs_url="/docs",
         redoc_url=None,
@@ -98,6 +109,21 @@ def create_app() -> FastAPI:
 
     api_v1 = APIRouter(prefix="/api/v1")
     api_v1.include_router(auth_router)
+    # dedupe antes de contacts/companies: "/contacts/merge" não pode cair em "/contacts/{id}".
+    for router in (
+        dedupe_router,
+        contacts_router,
+        companies_router,
+        activities_router,
+        tasks_router,
+        tags_router,
+        custom_fields_router,
+        imports_router,
+        search_router,
+        today_router,
+        users_router,
+    ):
+        api_v1.include_router(router)
     app.include_router(api_v1)
 
     return app

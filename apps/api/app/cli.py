@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError
 from app.modules.auth import service
+from app.seed_data import seed_crm_data
 
 
 async def _create_admin(email: str, name: str, password: str) -> None:
@@ -34,15 +35,16 @@ async def _seed() -> None:
     email = os.environ.get("SEED_ADMIN_EMAIL", "admin@integradata.local")
     password = os.environ.get("SEED_ADMIN_PASSWORD", "admin-dev-12345")
     async with get_sessionmaker()() as db:
-        if await service.get_user_by_email(db, email):
-            print(f"Seed: admin {email} já existe, nada a fazer.")
-            return
-        await service.create_user(
-            db, email=email, name="Admin Integradata", password=password, role="admin"
-        )
-        await db.commit()
-    print(f"Seed: admin criado -> {email} / {password}")
-    # Fase 1+: contatos, empresas e oportunidades fictícias em pt-BR.
+        admin = await service.get_user_by_email(db, email)
+        if admin:
+            print(f"Seed: admin {email} já existe.")
+        else:
+            admin = await service.create_user(
+                db, email=email, name="Admin Integradata", password=password, role="admin"
+            )
+            await db.commit()
+            print(f"Seed: admin criado -> {email} / {password}")
+        await seed_crm_data(db, admin)
 
 
 def main() -> None:

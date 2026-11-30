@@ -58,7 +58,8 @@ log "Carregando imagens ($TAG)"
 gunzip -c "$IMAGES" | docker load
 rm -f -- "$IMAGES"
 
-if docker compose ps --status running --services 2>/dev/null | grep -qx postgres; then
+RUNNING="$(docker compose ps --status running --services 2>/dev/null || true)"
+if grep -qx postgres <<<"$RUNNING"; then
   log "Backup do banco antes do deploy"
   KEEP="${BACKUP_KEEP:-14}" bash infra/backup.sh
 else

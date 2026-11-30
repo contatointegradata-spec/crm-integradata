@@ -20,6 +20,7 @@
 #
 # Variáveis opcionais: PROXY_MODE, PROXY_NETWORK, DEPLOY_USER (padrão root), APP_DIR, SSH_PORT, HOST_IP
 set -euo pipefail
+# Atenção: com pipefail, evite `| head`, `| grep -q` e `awk ...; exit` (SIGPIPE = exit 141).
 
 DOMAIN="${1:-}"
 DEPLOY_USER="${DEPLOY_USER:-root}"
@@ -75,9 +76,9 @@ fi
 # --- 4. Quem está nas portas 80/443? ---------------------------------------------------
 log "Detectando proxy existente nas portas 80/443"
 LISTENERS="$(ss -ltnpH '( sport = :80 or sport = :443 )' 2>/dev/null || true)"
-PORT_CTR="$(docker ps --filter publish=443 --format '{{.Names}} {{.Image}}' | head -n1)"
+PORT_CTR="$(docker ps --filter publish=443 --format '{{.Names}} {{.Image}}' | awk 'NR==1')"
 NGINX_CTR="$(awk 'tolower($2) ~ /nginx/ {print $1}' <<<"$PORT_CTR")"
-TRAEFIK_CTR="$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /traefik/ {print $1; exit}')"
+TRAEFIK_CTR="$(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($2) ~ /traefik/ && !f {print $1; f=1}')"
 TRAEFIK_NETWORK="" TRAEFIK_ENTRYPOINT="websecure" TRAEFIK_CERTRESOLVER="mytlschallenge"
 
 if [ -z "${PROXY_MODE:-}" ]; then
@@ -109,10 +110,10 @@ case "$PROXY_MODE" in
   traefik)
     [ -n "$TRAEFIK_CTR" ] || fail "PROXY_MODE=traefik, mas nenhum container Traefik está rodando."
     echo "Traefik encontrado: container '$TRAEFIK_CTR'"
-    TRAEFIK_NETWORK="$(ctr_networks "$TRAEFIK_CTR" | head -n1)"
+    TRAEFIK_NETWORK="$(ctr_networks "$TRAEFIK_CTR" | awk 'NR==1')"
     ARGS="$(docker inspect -f '{{json .Config.Cmd}} {{json .Args}}' "$TRAEFIK_CTR")"
-    ep="$(grep -oE 'entrypoints\.[A-Za-z0-9_-]+\.address=:443' <<<"$ARGS" | head -n1 | cut -d. -f2 || true)"
-    cr="$(grep -oE 'certificatesresolvers\.[A-Za-z0-9_-]+\.' <<<"$ARGS" | head -n1 | cut -d. -f2 || true)"
+    ep="$(grep -oE 'entrypoints\.[A-Za-z0-9_-]+\.address=:443' <<<"$ARGS" | awk 'NR==1' | cut -d. -f2 || true)"
+    cr="$(grep -oE 'certificatesresolvers\.[A-Za-z0-9_-]+\.' <<<"$ARGS" | awk 'NR==1' | cut -d. -f2 || true)"
     if [ -n "$ep" ]; then TRAEFIK_ENTRYPOINT="$ep"; else warn "Entrypoint :443 não detectado; usando '$TRAEFIK_ENTRYPOINT'."; fi
     if [ -n "$cr" ]; then TRAEFIK_CERTRESOLVER="$cr"; else warn "Certresolver não detectado; usando '$TRAEFIK_CERTRESOLVER'."; fi
     ;;
@@ -190,7 +191,7 @@ fi
 
 # --- 6. Resumo ---------------------------------------------------------------------------
 HOST_IP="${HOST_IP:-$(hostname -I | awk '{print $1}')}"
-SSH_PORT="${SSH_PORT:-$(sshd -T 2>/dev/null | awk '/^port /{print $2; exit}')}"
+SSH_PORT="${SSH_PORT:-$(sshd -T 2>/dev/null | awk '/^port / && !f {print $2; f=1}')}"
 SSH_PORT="${SSH_PORT:-22}"
 if [ "$SSH_PORT" = "22" ]; then HOST_ENTRY="$HOST_IP"; else HOST_ENTRY="[$HOST_IP]:$SSH_PORT"; fi
 KNOWN_HOSTS="$(for f in /etc/ssh/ssh_host_ed25519_key.pub /etc/ssh/ssh_host_ecdsa_key.pub; do

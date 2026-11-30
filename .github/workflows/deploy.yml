@@ -24,10 +24,12 @@ jobs:
     timeout-minutes: 30
     environment:
       name: production
-      url: ${{ vars.CRM_URL }}
+      url: ${{ vars.CRM_URL || 'https://crm.integradata.app.br' }}
     env:
       SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       APP_DIR: /opt/crm-integradata
+      # Domínio público do CRM (a variable CRM_URL, se existir, sobrescreve)
+      CRM_URL: ${{ vars.CRM_URL || 'https://crm.integradata.app.br' }}
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
       VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
@@ -94,10 +96,8 @@ jobs:
             "$VPS_USER@$VPS_HOST:$APP_DIR/.incoming/"
 
       - name: Deploy (backup, migrações, health check, rollback automático)
-        env:
-          CRM_URL: ${{ vars.CRM_URL }}
         run: |
-          # Domínio vem da variable CRM_URL (ex.: https://crm.integradata.app.br)
+          # Domínio vem de CRM_URL (ex.: https://crm.integradata.app.br)
           CRM_DOMAIN="${CRM_URL#*://}"; CRM_DOMAIN="${CRM_DOMAIN%%/*}"
           [[ "$CRM_DOMAIN" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]] \
             || { echo "::error::Defina a variable CRM_URL (ex.: https://crm.integradata.app.br)"; exit 1; }
@@ -108,13 +108,12 @@ jobs:
              && bash infra/deploy/remote-deploy.sh $TAG"
 
       - name: Verificar URL pública
-        if: vars.CRM_URL != ''
         run: |
-          if curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "${{ vars.CRM_URL }}/healthz"; then
-            echo; echo "✅ ${{ vars.CRM_URL }} respondendo com a versão $TAG"
+          if curl -fsS --retry 12 --retry-delay 5 --retry-all-errors "$CRM_URL/healthz"; then
+            echo; echo "✅ $CRM_URL respondendo com a versão $TAG"
           else
             # O CRM subiu (o health check interno passou), mas o domínio ainda não chega nele.
-            echo "::warning::CRM no ar na VPS, mas ${{ vars.CRM_URL }} não respondeu. Configure o nginx: bash /opt/crm-integradata/infra/deploy/setup-crm-nginx.sh http | cert | https"
+            echo "::warning::CRM no ar na VPS, mas $CRM_URL não respondeu. Configure o nginx: bash /opt/crm-integradata/infra/deploy/setup-crm-nginx.sh http | cert | https"
           fi
 
       - name: Limpar chave SSH

@@ -114,3 +114,20 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   document.title = to.meta.title ? `${to.meta.title} · CRM Integradata` : 'CRM Integradata'
 })
+
+// Depois de um deploy, uma aba antiga tenta baixar arquivos (chunks) que não existem mais
+// e a navegação falharia em silêncio. Nesse caso recarregamos direto na página pedida.
+const CHUNK_ERROR =
+  /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i
+router.onError((error, to) => {
+  if (CHUNK_ERROR.test(String(error?.message ?? error))) {
+    const key = `crm.reload:${to.fullPath}`
+    try {
+      if (sessionStorage.getItem(key)) return // já tentou uma vez: evita loop
+      sessionStorage.setItem(key, '1')
+    } catch {
+      /* sem sessionStorage: recarrega mesmo assim */
+    }
+    window.location.assign(to.fullPath)
+  }
+})

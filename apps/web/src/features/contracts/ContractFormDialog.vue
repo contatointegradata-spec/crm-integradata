@@ -132,7 +132,7 @@ const save = useMutation({
   },
   onError: (err) => {
     errors.value = fieldErrors(err)
-    if (!Object.keys(errors.value).length) toast.error(errorMessage(err))
+    toast.error(errorMessage(err)) // sempre avisa: o erro pode ser de um campo sem destaque na tela
   },
 })
 </script>

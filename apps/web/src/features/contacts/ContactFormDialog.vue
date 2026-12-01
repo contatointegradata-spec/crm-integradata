@@ -87,7 +87,7 @@ const save = useMutation({
   onError: (err) => {
     errors.value = fieldErrors(err)
     if (err.code === 'duplicate_contact') duplicate.value = err.details?.matches?.[0]
-    else if (!Object.keys(errors.value).length) toast.error(errorMessage(err))
+    else toast.error(errorMessage(err)) // sempre avisa: o erro pode ser de um campo sem destaque na tela
   },
 })
 

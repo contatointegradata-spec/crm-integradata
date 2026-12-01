@@ -36,6 +36,7 @@ export default {
         },
         danger: { DEFAULT: token('danger'), soft: token('danger-soft'), fg: token('danger-fg') },
         info: { DEFAULT: token('info'), soft: token('info-soft'), fg: token('info-fg') },
+        series: { 1: token('series-1'), 2: token('series-2') },
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'Inter', ...defaultTheme.fontFamily.sans],

@@ -40,6 +40,8 @@ async def log_system_event(
     actor: User | None = None,
     kind: str = "system",
     task_id: uuid.UUID | None = None,
+    opportunity_id: uuid.UUID | None = None,
+    contract_id: uuid.UUID | None = None,
     meta: dict[str, Any] | None = None,
     body: str | None = None,
 ) -> Activity:
@@ -51,6 +53,8 @@ async def log_system_event(
         contact_id=contact_id,
         company_id=company_id,
         task_id=task_id,
+        opportunity_id=opportunity_id,
+        contract_id=contract_id,
         author_id=actor.id if actor else None,
         meta=meta,
     )
@@ -64,26 +68,42 @@ async def create_activity(db: AsyncSession, data: ActivityIn, actor: User) -> Ac
     from app.modules.contacts.service import get_contact
 
     company_id = data.company_id
-    if data.contact_id:
-        contact = await get_contact(db, data.contact_id)
+    contact_id = data.contact_id
+    if data.opportunity_id:
+        from app.modules.opportunities.service import get_opportunity
+
+        opp = await get_opportunity(db, data.opportunity_id)
+        # Nota na oportunidade também aparece no contato e na empresa dela.
+        contact_id = contact_id or opp.contact_id
+        company_id = company_id or opp.company_id
+    if data.contract_id:
+        from app.modules.contracts.service import get_contract
+
+        contract = await get_contract(db, data.contract_id)
+        contact_id = contact_id or contract.contact_id
+        company_id = company_id or contract.company_id
+    if contact_id:
+        contact = await get_contact(db, contact_id)
         # Nota no contato também aparece na empresa dele.
         company_id = company_id or contact.company_id
-    if data.company_id:
-        await get_company(db, data.company_id)
+    if company_id:
+        await get_company(db, company_id)
     when = data.occurred_at or datetime.now(UTC)
     activity = Activity(
         kind=data.kind,
         subject=data.subject,
         body=data.body,
         occurred_at=when,
-        contact_id=data.contact_id,
+        contact_id=contact_id,
         company_id=company_id,
+        opportunity_id=data.opportunity_id,
+        contract_id=data.contract_id,
         author_id=actor.id,
     )
     db.add(activity)
     await db.flush()
     if data.kind != "note":
-        await _touch_contact(db, data.contact_id, when)
+        await _touch_contact(db, contact_id, when)
     return activity
 
 
@@ -99,6 +119,8 @@ async def timeline(
     *,
     contact_id: uuid.UUID | None = None,
     company_id: uuid.UUID | None = None,
+    opportunity_id: uuid.UUID | None = None,
+    contract_id: uuid.UUID | None = None,
     cursor: str | None,
     limit: int,
 ) -> tuple[list[Activity], str | None]:
@@ -106,7 +128,11 @@ async def timeline(
     from app.modules.contacts.models import Contact
 
     stmt = select(Activity).where(Activity.deleted_at.is_(None))
-    if contact_id:
+    if opportunity_id:
+        stmt = stmt.where(Activity.opportunity_id == opportunity_id)
+    elif contract_id:
+        stmt = stmt.where(Activity.contract_id == contract_id)
+    elif contact_id:
         stmt = stmt.where(Activity.contact_id == contact_id)
     elif company_id:
         company_contacts = select(Contact.id).where(Contact.company_id == company_id)

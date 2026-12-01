@@ -11,11 +11,12 @@ const ui = useUiStore()
 const route = useRoute()
 const router = useRouter()
 
+// "Todas abertas" é a aba padrão: tarefa nova sempre aparece, seja qual for o prazo.
 const TABS = [
+  { key: 'open', label: 'Todas abertas', filters: { status: 'open' } },
   { key: 'today', label: 'Hoje e atrasadas', filters: { status: 'open', due: 'today_or_overdue' } },
   { key: 'week', label: 'Próximos 7 dias', filters: { status: 'open', due: 'week' } },
   { key: 'no_date', label: 'Sem prazo', filters: { status: 'open', due: 'no_date' } },
-  { key: 'open', label: 'Todas abertas', filters: { status: 'open' } },
   { key: 'done', label: 'Concluídas', filters: { status: 'done' } },
 ]
 const current = computed(() => TABS.find((t) => t.key === route.query.aba) ?? TABS[0])

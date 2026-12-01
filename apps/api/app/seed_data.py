@@ -126,3 +126,73 @@ async def seed_crm_data(db: AsyncSession, admin: User) -> None:
         )
     await db.commit()
     print(f"Seed: {len(companies)} empresas, {len(contacts)} contatos e 4 tarefas de exemplo.")
+    await seed_pipeline_and_contracts(db, admin, contacts)
+
+
+async def seed_pipeline_and_contracts(
+    db: AsyncSession, admin: User, contacts: list[Contact]
+) -> None:
+    """Oportunidades em várias etapas, um template e um contrato ativo com parcelas."""
+    from pathlib import Path
+
+    from app.modules.contracts.models import ContractTemplate
+    from app.modules.contracts.render import sanitize_html
+    from app.modules.contracts.schemas import ContractIn
+    from app.modules.contracts.service import change_status, create_contract
+    from app.modules.opportunities.schemas import MoveIn, OpportunityIn
+    from app.modules.opportunities.service import create_opportunity, move_opportunity
+    from app.modules.pipelines.service import list_pipelines
+
+    pipelines = await list_pipelines(db)
+    stages = {s.name: s for s in pipelines[0].stages}
+    today = today_local()
+    deals = [
+        ("Site institucional", 0, "4800", None, "Reunião agendada", 20),
+        ("Tráfego pago mensal", 1, None, "1500", "Proposta enviada", 10),
+        ("Automação de agendamentos (n8n)", 2, "3500", "350", "Negociação", 5),
+        ("Dashboard de vendas", 3, "6000", None, "Primeiro contato", 45),
+        ("Gestão de redes sociais", 0, None, "1200", "Novo lead", 30),
+    ]
+    opps = []
+    for title, idx, value, mrr, stage, days in deals:
+        opp = await create_opportunity(
+            db,
+            OpportunityIn(
+                title=title,
+                contact_id=contacts[idx].id,
+                stage_id=stages[stage].id,
+                value=value,
+                mrr=mrr,
+                expected_close_date=today + timedelta(days=days),
+                source="seed",
+            ),
+            admin,
+        )
+        opps.append(opp)
+    await move_opportunity(db, opps[1], MoveIn(stage_id=stages["Ganho"].id), admin)
+
+    body = (Path(__file__).parent / "modules/contracts/starter_template.html").read_text("utf-8")
+    template = ContractTemplate(
+        name="Prestação de serviços (modelo inicial)",
+        contract_type="recurring",
+        body_html=sanitize_html(body),
+    )
+    db.add(template)
+    await db.flush()
+    contract = await create_contract(
+        db,
+        ContractIn(
+            opportunity_id=opps[1].id,
+            template_id=template.id,
+            payment_method="pix",
+            first_due_date=today.replace(day=10),
+            start_date=today.replace(day=1),
+            end_date=today.replace(day=1) + timedelta(days=364),
+            readjustment_index="ipca",
+        ),
+        admin,
+    )
+    for status in ("sent", "signed", "active"):
+        await change_status(db, contract, status, admin)
+    await db.commit()
+    print(f"Seed: {len(opps)} oportunidades, 1 template e o contrato {contract.number} ativo.")

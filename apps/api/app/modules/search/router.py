@@ -15,6 +15,8 @@ from app.modules.auth.deps import get_current_user
 from app.modules.auth.models import User
 from app.modules.companies.models import Company
 from app.modules.contacts.models import Contact
+from app.modules.contracts.models import Contract
+from app.modules.opportunities.models import Opportunity
 from app.modules.tasks.models import Task
 
 router = APIRouter(prefix="/search", tags=["search"])
@@ -30,6 +32,8 @@ class SearchHit(BaseModel):
 class SearchOut(BaseModel):
     contacts: list[SearchHit]
     companies: list[SearchHit]
+    opportunities: list[SearchHit]
+    contracts: list[SearchHit]
     tasks: list[SearchHit]
 
 
@@ -79,6 +83,40 @@ async def search(
         for c in (await db.execute(companies_stmt)).scalars()
     ]
 
+    opp_stmt = (
+        _match(
+            select(Opportunity).where(Opportunity.deleted_at.is_(None)),
+            Opportunity.search_text,
+            q,
+            is_pg,
+        )
+        .order_by(Opportunity.created_at.desc())
+        .limit(limit)
+    )
+    opportunities = [
+        SearchHit(
+            id=o.id,
+            type="opportunity",
+            title=o.title,
+            subtitle=" · ".join(
+                p for p in [o.stage.name, o.company.name if o.company else None] if p
+            ),
+        )
+        for o in (await db.execute(opp_stmt)).scalars()
+    ]
+
+    contract_stmt = (
+        _match(
+            select(Contract).where(Contract.deleted_at.is_(None)), Contract.search_text, q, is_pg
+        )
+        .order_by(Contract.created_at.desc())
+        .limit(limit)
+    )
+    contracts = [
+        SearchHit(id=c.id, type="contract", title=f"{c.number} — {c.title}", subtitle=None)
+        for c in (await db.execute(contract_stmt)).scalars()
+    ]
+
     task_stmt = select(Task).where(Task.deleted_at.is_(None), Task.status == "open")
     for token in q.split():
         task_stmt = task_stmt.where(func.lower(Task.title).like(f"%{token.lower()}%"))
@@ -91,4 +129,10 @@ async def search(
         )
         for t in (await db.execute(task_stmt.order_by(Task.due_date).limit(limit))).scalars()
     ]
-    return SearchOut(contacts=contacts, companies=companies, tasks=tasks)
+    return SearchOut(
+        contacts=contacts,
+        companies=companies,
+        opportunities=opportunities,
+        contracts=contracts,
+        tasks=tasks,
+    )

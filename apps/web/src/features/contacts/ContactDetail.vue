@@ -22,6 +22,7 @@ import { useToast } from '@/composables/useToast'
 import CustomFieldValues from '@/features/custom-fields/CustomFieldValues.vue'
 import ContactChannels from '@/features/contacts/ContactChannels.vue'
 import TagPicker from '@/features/tags/TagPicker.vue'
+import DealsPanel from '@/features/pipeline/DealsPanel.vue'
 import TaskList from '@/features/tasks/TaskList.vue'
 import TimelineFeed from '@/features/timeline/TimelineFeed.vue'
 import { contactsApi, usersApi } from '@/lib/crm'
@@ -330,6 +331,7 @@ function newTask() {
           <button
             v-for="t in [
               ['timeline', 'Timeline'],
+              ['deals', 'Negócios'],
               ['tasks', 'Tarefas'],
             ]"
             :key="t[0]"
@@ -344,6 +346,7 @@ function newTask() {
           </button>
         </div>
         <TimelineFeed v-if="tab === 'timeline'" :contact-id="contact.id" />
+        <DealsPanel v-else-if="tab === 'deals'" :contact="contact" />
         <div v-else class="card">
           <TaskList :filters="{ contact_id: contact.id, status: 'open' }" hide-links>
             <template #empty>

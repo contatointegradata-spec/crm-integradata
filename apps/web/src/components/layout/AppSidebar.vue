@@ -1,4 +1,5 @@
 <script setup>
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { useRoute } from 'vue-router'
 
@@ -29,15 +30,7 @@ function isActive(item) {
   >
     <!-- Marca -->
     <div class="flex h-14 items-center gap-2.5 px-4" :class="collapsed && 'justify-center px-0'">
-      <div
-        class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand text-white"
-        aria-hidden="true"
-      >
-        <svg viewBox="0 0 32 32" class="size-5">
-          <circle cx="16" cy="9.5" r="2.4" fill="currentColor" />
-          <rect x="13.8" y="13.5" width="4.4" height="10" rx="2.2" fill="currentColor" />
-        </svg>
-      </div>
+      <AppLogo :size="32" aria-hidden="true" />
       <div v-if="!collapsed" class="min-w-0 leading-tight">
         <p class="truncate text-[15px] font-normal tracking-tightish text-fg">Integradata</p>
         <p class="text-[11px] text-muted">CRM</p>

@@ -12,6 +12,7 @@ import getpass
 import os
 import sys
 
+import app.models  # noqa: F401  (registra todas as tabelas: as FKs entre módulos precisam)
 from app.core.config import get_settings
 from app.core.db import get_sessionmaker
 from app.core.errors import AppError

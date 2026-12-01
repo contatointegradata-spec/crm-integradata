@@ -27,6 +27,8 @@ class TaskFields(BaseModel):
     assignee_id: uuid.UUID | None = None
     contact_id: uuid.UUID | None = None
     company_id: uuid.UUID | None = None
+    opportunity_id: uuid.UUID | None = None
+    contract_id: uuid.UUID | None = None
 
 
 class TaskIn(TaskFields):
@@ -54,6 +56,8 @@ class TaskOut(BaseModel):
     assignee: UserRef | None
     contact: ContactRef | None
     company: CompanyRef | None
+    opportunity_id: uuid.UUID | None = None
+    contract_id: uuid.UUID | None = None
     created_at: datetime
     updated_at: datetime
     # Calculado no fuso do negócio

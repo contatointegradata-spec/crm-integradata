@@ -178,3 +178,109 @@ export function fieldErrors(err) {
   }
   return {}
 }
+
+// --- Fase 2: dinheiro, pipeline e contratos --------------------------------------------
+
+const brlFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const brlCompact = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  notation: 'compact',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 1,
+})
+
+/** "1234.5" | 1234.5 -> "R$ 1.234,50" (a API manda dinheiro como string decimal). */
+export function formatBRL(value, { compact = false } = {}) {
+  if (value === null || value === undefined || value === '') return ''
+  const n = Number(value)
+  if (Number.isNaN(n)) return ''
+  return (compact && Math.abs(n) >= 10_000 ? brlCompact : brlFmt)
+    .format(n)
+    .replace(/[\u00a0\u202f]/g, ' ')
+}
+
+/**
+ * Texto digitado -> string decimal para a API ("1.234,56" -> "1234.56"). Vazio -> null.
+ * Aceita "1234", "1234,5", "1.234,56", "R$ 1.234,56" e "1234.56".
+ */
+export function parseBRL(text) {
+  let raw = String(text ?? '')
+    .replace(/[R$\s]/g, '')
+    .trim()
+  if (!raw) return null
+  if (raw.includes(',')) raw = raw.replace(/\./g, '').replace(',', '.')
+  else if (/^\d{1,3}(\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, '') // "1.500" = mil e quinhentos
+  const n = Number(raw)
+  return Number.isFinite(n) && n >= 0 ? n.toFixed(2) : undefined
+}
+
+export const OPP_STATUS = {
+  open: { label: 'Aberta', tone: 'info' },
+  won: { label: 'Ganha', tone: 'success' },
+  lost: { label: 'Perdida', tone: 'danger' },
+}
+
+export const CONTRACT_STATUS = {
+  draft: { label: 'Rascunho', tone: 'neutral' },
+  sent: { label: 'Enviado', tone: 'info' },
+  signed: { label: 'Assinado', tone: 'brand' },
+  active: { label: 'Ativo', tone: 'success' },
+  renewing: { label: 'Em renovação', tone: 'warning' },
+  ended: { label: 'Encerrado', tone: 'neutral' },
+  canceled: { label: 'Cancelado', tone: 'danger' },
+}
+
+/** Rótulo do botão que leva ao status (ex.: "Marcar como assinado"). */
+export const CONTRACT_ACTION = {
+  draft: 'Voltar para rascunho',
+  sent: 'Marcar como enviado',
+  signed: 'Marcar como assinado',
+  active: 'Ativar contrato',
+  renewing: 'Marcar em renovação',
+  ended: 'Encerrar',
+  canceled: 'Cancelar contrato',
+}
+
+export const CONTRACT_TYPE = {
+  fixed_project: 'Projeto fechado',
+  recurring: 'Recorrência',
+  consulting: 'Consultoria',
+  maintenance: 'Manutenção',
+}
+
+export const PAYMENT_METHOD = {
+  pix: 'Pix',
+  boleto: 'Boleto',
+  transfer: 'Transferência',
+  card: 'Cartão',
+  other: 'Outro',
+}
+
+export const READJUSTMENT_INDEX = {
+  none: 'Sem reajuste',
+  ipca: 'IPCA',
+  igpm: 'IGP-M',
+  inpc: 'INPC',
+  fixed: 'Percentual fixo',
+}
+
+const monthFmt = new Intl.DateTimeFormat('pt-BR', { month: 'short', year: '2-digit' })
+
+/** "2026-12" -> "dez/26" */
+export function monthLabel(ym) {
+  const [y, m] = ym.split('-').map(Number)
+  return monthFmt
+    .format(new Date(y, m - 1, 1))
+    .replace('. de ', '/')
+    .replace(' de ', '/')
+    .replace('.', '')
+}
+
+/** Opções de <select> a partir de um mapa { valor: rótulo | {label} } */
+export function toOptions(map) {
+  return Object.entries(map).map(([value, v]) => ({
+    value,
+    label: typeof v === 'string' ? v : v.label,
+  }))
+}

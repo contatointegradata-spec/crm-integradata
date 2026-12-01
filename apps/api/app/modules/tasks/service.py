@@ -67,6 +67,8 @@ class TaskFilters:
     assignee_id: uuid.UUID | None = None
     contact_id: uuid.UUID | None = None
     company_id: uuid.UUID | None = None
+    opportunity_id: uuid.UUID | None = None
+    contract_id: uuid.UUID | None = None
     kind: str | None = None
 
 
@@ -87,7 +89,14 @@ def filtered_query(f: TaskFilters) -> Select[Any]:
         stmt = stmt.where(Task.due_date >= today, Task.due_date <= today + timedelta(days=7))
     elif f.due == "no_date":
         stmt = stmt.where(Task.due_date.is_(None))
-    for attr in ("assignee_id", "contact_id", "company_id", "kind"):
+    for attr in (
+        "assignee_id",
+        "contact_id",
+        "company_id",
+        "opportunity_id",
+        "contract_id",
+        "kind",
+    ):
         value = getattr(f, attr)
         if value:
             stmt = stmt.where(getattr(Task, attr) == value)
@@ -116,6 +125,22 @@ async def get_task(db: AsyncSession, task_id: uuid.UUID) -> Task:
 
 
 async def _check_links(db: AsyncSession, values: dict[str, Any]) -> None:
+    if values.get("opportunity_id"):
+        from app.modules.opportunities.service import get_opportunity
+
+        opp = await get_opportunity(db, values["opportunity_id"])
+        if not values.get("contact_id"):
+            values["contact_id"] = opp.contact_id
+        if not values.get("company_id"):
+            values["company_id"] = opp.company_id
+    if values.get("contract_id"):
+        from app.modules.contracts.service import get_contract
+
+        contract = await get_contract(db, values["contract_id"])
+        if not values.get("contact_id"):
+            values["contact_id"] = contract.contact_id
+        if not values.get("company_id"):
+            values["company_id"] = contract.company_id
     if values.get("contact_id"):
         contact = await get_contact(db, values["contact_id"])
         # Tarefa do contato também aparece na empresa dele.
@@ -178,6 +203,8 @@ async def complete_task(db: AsyncSession, task: Task, actor: User) -> Task | Non
             task_id=task.id,
             contact_id=task.contact_id,
             company_id=task.company_id,
+            opportunity_id=task.opportunity_id,
+            contract_id=task.contract_id,
             actor=actor,
         )
         if task.kind in ("call", "meeting", "follow_up", "email", "whatsapp"):
@@ -201,6 +228,8 @@ async def complete_task(db: AsyncSession, task: Task, actor: User) -> Task | Non
             assignee_id=task.assignee_id,
             contact_id=task.contact_id,
             company_id=task.company_id,
+            opportunity_id=task.opportunity_id,
+            contract_id=task.contract_id,
         )
         db.add(next_task)
         await db.flush()

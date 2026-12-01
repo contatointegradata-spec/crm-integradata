@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
 const SIDEBAR_KEY = 'crm.sidebarCollapsed'
+const PIPELINE_KEY = 'crm.pipelineId'
 
 // localStorage pode falhar (aba anônima, bloqueio): é só uma preferência, então ignoramos.
 function readBool(key) {
@@ -20,6 +21,23 @@ function writeBool(key, value) {
   }
 }
 
+function readString(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function writeString(key, value) {
+  try {
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
+  } catch {
+    /* sem persistência, tudo bem */
+  }
+}
+
 export const useUiStore = defineStore('ui', () => {
   const sidebarCollapsed = ref(readBool(SIDEBAR_KEY))
   const mobileNavOpen = ref(false)
@@ -30,7 +48,11 @@ export const useUiStore = defineStore('ui', () => {
   const createType = ref(null)
   const createDefaults = ref({})
 
+  // Pipeline escolhido no seletor do topo (lembrado neste navegador)
+  const pipelineId = ref(readString(PIPELINE_KEY))
+
   watch(sidebarCollapsed, (v) => writeBool(SIDEBAR_KEY, v))
+  watch(pipelineId, (v) => writeString(PIPELINE_KEY, v))
 
   function toggleSidebar() {
     sidebarCollapsed.value = !sidebarCollapsed.value
@@ -69,6 +91,7 @@ export const useUiStore = defineStore('ui', () => {
     shortcutsOpen,
     createType,
     createDefaults,
+    pipelineId,
     openCreate,
     closeCreate,
     toggleSidebar,

@@ -27,7 +27,6 @@ import { useRouter } from 'vue-router'
 
 import KbdKey from '@/components/ui/KbdKey.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { useToast } from '@/composables/useToast'
 import { filterCommands, groupCommands } from '@/lib/commands'
 import { searchApi } from '@/lib/crm'
 import { ALL_NAV_ITEMS } from '@/lib/navigation'
@@ -37,15 +36,12 @@ import { useUiStore } from '@/stores/ui'
 const ui = useUiStore()
 const auth = useAuthStore()
 const router = useRouter()
-const toast = useToast()
 
 const query = ref('')
 const activeIndex = ref(0)
 const input = ref(null)
 const list = ref(null)
 let previousFocus = null
-
-const soon = (what, phase) => () => toast.info(`${what} chega na Fase ${phase}.`)
 
 const commands = computed(() => [
   ...ALL_NAV_ITEMS.map((item) => ({
@@ -86,17 +82,16 @@ const commands = computed(() => [
     group: 'Criar',
     label: 'Nova oportunidade',
     icon: SquareKanban,
-    phase: 2,
-    keywords: ['novo', 'negócio', 'deal'],
-    run: soon('O pipeline', 2),
+    keywords: ['novo', 'negócio', 'deal', 'oportunidade'],
+    run: () => ui.openCreate('opportunity'),
   },
   {
     id: 'new:contract',
     group: 'Criar',
     label: 'Novo contrato',
     icon: FileSignature,
-    phase: 2,
-    run: soon('O módulo de contratos', 2),
+    keywords: ['novo', 'proposta'],
+    run: () => ui.openCreate('contract'),
   },
   {
     id: 'go:contact-duplicates',
@@ -157,7 +152,7 @@ const { data: hits } = useQuery({
 
 const recordCommands = computed(() => {
   if (!searchEnabled.value || !hits.value) return []
-  const { contacts, companies, tasks } = hits.value
+  const { contacts, companies, opportunities = [], contracts = [], tasks } = hits.value
   return [
     ...contacts.map((h) => ({
       id: `contact:${h.id}`,
@@ -174,6 +169,21 @@ const recordCommands = computed(() => {
       detail: h.subtitle,
       icon: Building2,
       run: () => router.push(`/empresas/${h.id}`),
+    })),
+    ...opportunities.map((h) => ({
+      id: `opportunity:${h.id}`,
+      group: 'Oportunidades',
+      label: h.title,
+      detail: h.subtitle,
+      icon: SquareKanban,
+      run: () => router.push(`/pipeline/${h.id}`),
+    })),
+    ...contracts.map((h) => ({
+      id: `contract:${h.id}`,
+      group: 'Contratos',
+      label: h.title,
+      icon: FileSignature,
+      run: () => router.push(`/contratos/${h.id}`),
     })),
     ...tasks.map((h) => ({
       id: `task:${h.id}`,
@@ -366,7 +376,9 @@ function onKeydown(event) {
               ><KbdKey>↑</KbdKey><KbdKey>↓</KbdKey> navegar</span
             >
             <span class="flex items-center gap-1"><KbdKey>↵</KbdKey> abrir</span>
-            <span class="ml-auto hidden sm:inline">Contratos entram na busca na Fase 2</span>
+            <span class="ml-auto hidden sm:inline"
+              >Busca contatos, empresas, negócios e contratos</span
+            >
           </footer>
         </div>
       </div>

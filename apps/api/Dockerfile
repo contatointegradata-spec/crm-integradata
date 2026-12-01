@@ -8,11 +8,19 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
+# Bibliotecas de sistema do WeasyPrint (PDF dos contratos): pango/harfbuzz e fontes.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libharfbuzz-subset0 fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
+
 # 1) Só as dependências primeiro (camada em cache enquanto o pyproject não mudar).
+#    O último comando gera um PDF de teste: o build falha se faltar biblioteca do WeasyPrint.
 COPY pyproject.toml ./
 RUN python -c "import tomllib; d = tomllib.load(open('pyproject.toml', 'rb'))['project']; \
 open('/tmp/requirements.txt', 'w').write('\n'.join(d['dependencies'] + d['optional-dependencies']['sentry']))" \
- && pip install -r /tmp/requirements.txt
+ && pip install -r /tmp/requirements.txt \
+ && python -c "import weasyprint; weasyprint.HTML(string='ok').write_pdf()"
 
 # 2) Código da aplicação.
 COPY . .

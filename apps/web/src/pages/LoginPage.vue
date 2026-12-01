@@ -1,4 +1,5 @@
 <script setup>
+import AppLogo from '@/components/ui/AppLogo.vue'
 import { CircleAlert } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -37,15 +38,7 @@ async function submit() {
     <!-- Formulário -->
     <main class="flex flex-col px-6 py-10 sm:px-12">
       <div class="flex items-center gap-2.5">
-        <div
-          class="flex size-8 items-center justify-center rounded-lg bg-brand text-white"
-          aria-hidden="true"
-        >
-          <svg viewBox="0 0 32 32" class="size-5">
-            <circle cx="16" cy="9.5" r="2.4" fill="currentColor" />
-            <rect x="13.8" y="13.5" width="4.4" height="10" rx="2.2" fill="currentColor" />
-          </svg>
-        </div>
+        <AppLogo :size="32" aria-hidden="true" />
         <span class="text-[15px] font-normal tracking-tightish">Integradata</span>
       </div>
 

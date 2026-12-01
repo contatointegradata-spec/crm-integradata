@@ -18,11 +18,13 @@ class ActivityIn(BaseModel):
     occurred_at: datetime | None = None
     contact_id: uuid.UUID | None = None
     company_id: uuid.UUID | None = None
+    opportunity_id: uuid.UUID | None = None
+    contract_id: uuid.UUID | None = None
 
     @model_validator(mode="after")
     def _check(self) -> "ActivityIn":
-        if not self.contact_id and not self.company_id:
-            raise ValueError("Vincule a um contato ou empresa.")
+        if not (self.contact_id or self.company_id or self.opportunity_id or self.contract_id):
+            raise ValueError("Vincule a um contato, empresa, oportunidade ou contrato.")
         if not self.subject and not self.body:
             raise ValueError("Escreva algo na anotação.")
         return self
@@ -44,6 +46,8 @@ class ActivityOut(BaseModel):
     occurred_at: datetime
     contact_id: uuid.UUID | None
     company_id: uuid.UUID | None
+    opportunity_id: uuid.UUID | None = None
+    contract_id: uuid.UUID | None = None
     task_id: uuid.UUID | None
     author: UserRef | None
     meta: dict[str, Any] | None

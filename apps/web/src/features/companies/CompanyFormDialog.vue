@@ -67,7 +67,7 @@ const save = useMutation({
   onError: (err) => {
     errors.value = fieldErrors(err)
     if (err.code === 'duplicate_cnpj') duplicate.value = err.details
-    else if (!Object.keys(errors.value).length) toast.error(errorMessage(err))
+    else toast.error(errorMessage(err)) // sempre avisa: o erro pode ser de um campo sem destaque na tela
   },
 })
 </script>

@@ -60,6 +60,34 @@ em `/docs`.
 | `POST` | `/imports/{contacts|companies}` | Importação: `{rows, dry_run, on_duplicate, tags, status}` → relatório por linha |
 | `GET` | `/users` | Usuários ativos (para "responsável") |
 
+### Endpoints (Fase 2 — pipeline e contratos)
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET/POST` | `/pipelines` | Pipelines com etapas (os dois padrão nascem no primeiro acesso) |
+| `PATCH/DELETE` | `/pipelines/{id}` | Renomear, arquivar (`is_archived`), excluir (só vazio → 409 `pipeline_in_use`) |
+| `POST` · `PUT` | `/pipelines/{id}/stages` · `/pipelines/{id}/stage-order` | Nova etapa · reordenar (`{stage_ids}`) |
+| `PATCH/DELETE` | `/stages/{id}` | Editar etapa; excluir com oportunidades exige `?move_to=<etapa>` (senão 409 `stage_in_use`) |
+| `GET/POST` | `/opportunities` | Lista (filtros `pipeline_id`, `stage_id`, `status`, `owner_id`, `contact_id`, `company_id`, `q`; `sort=position` = ordem do kanban) |
+| `GET/PATCH/DELETE` | `/opportunities/{id}` | O PATCH aceita `stage_id` (+ `lost_reason`) e devolve `{opportunity, suggest_contract}` |
+| `POST` | `/opportunities/{id}/move` | `{stage_id, before_id?, lost_reason?}` (kanban). Etapa perdida sem motivo → 422 `lost_reason_required` |
+| `GET` | `/opportunities/forecast?pipeline_id=` | Totais, ponderado por probabilidade, por mês e por etapa |
+| `GET` | `/opportunities/{id}/timeline` · `/opportunities/export.csv` | Timeline · CSV |
+| `GET` | `/contract-variables` | Variáveis disponíveis nos templates |
+| `GET/POST/PATCH/DELETE` | `/contract-templates[/{id}]` · `/contract-clauses[/{id}]` | Templates (HTML sanitizado) e cláusulas |
+| `POST` | `/contract-templates/starter` | Cria o modelo inicial de prestação de serviços |
+| `GET/POST` | `/contracts` | Lista (`q`, `status`, `contract_type`, `contact_id`, `company_id`, `opportunity_id`, `expiring_days`) · criar (`template_id`, `opportunity_id` preenchem o resto) |
+| `GET/PATCH/DELETE` | `/contracts/{id}` | Texto (`body_html`) só editável em rascunho/enviado (409 `contract_locked`); excluir só rascunho/cancelado |
+| `POST` | `/contracts/{id}/status` | `{status, reason?}`; transição inválida → 409 `invalid_transition`; cancelar exige `reason` |
+| `POST` | `/contracts/{id}/render` | Refaz o texto pelo template com os dados atuais |
+| `GET` | `/contracts/{id}/pdf` · `/versions` · `/timeline` | PDF (`?download=false` abre no navegador) · versões · histórico |
+| `POST` | `/contracts/{id}/installments/generate` · `/contracts/{id}/installments` | Gerar parcelas (`?replace=true` refaz) · adicionar uma |
+| `PATCH/DELETE` | `/installments/{id}` | `{status: "paid"}` marca pago hoje pelo valor da parcela |
+| `POST` | `/contracts/alerts/run` | (admin) roda agora a rotina diária de alertas |
+| `GET` | `/dashboard/summary` | MRR, ARR, contratos a vencer, parcelas atrasadas, pipeline e receita por mês |
+
+Valores em dinheiro vão e voltam como **string decimal** (`"1500.00"`), nunca float.
+
 Exemplo: criar um contato com `curl` (depois do login acima):
 
 ```bash
@@ -86,7 +114,7 @@ Toda falha tem o mesmo formato:
 | 403 | `csrf_failed`, `forbidden` |
 | 404 | `not_found` |
 | 400 | `invalid_cursor` |
-| 409 | `email_taken`, `duplicate_contact`, `duplicate_cnpj`, `tag_exists`, `key_taken` |
+| 409 | `email_taken`, `duplicate_contact`, `duplicate_cnpj`, `tag_exists`, `key_taken`, `stage_in_use`, `pipeline_in_use`, `invalid_transition`, `contract_locked`, `installments_exist` |
 | 422 | `validation_error` (em `details` vai a lista de campos), `invalid_custom_fields` (em `details`: `{chave: mensagem}`), `weak_password` |
 | 429 | `rate_limited` (com header `Retry-After`) |
 | 500 | `internal_error` |

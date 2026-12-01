@@ -28,6 +28,8 @@ async def list_tasks(
     assignee_id: uuid.UUID | None = None,
     contact_id: uuid.UUID | None = None,
     company_id: uuid.UUID | None = None,
+    opportunity_id: uuid.UUID | None = None,
+    contract_id: uuid.UUID | None = None,
     kind: TaskKind | None = None,
     limit: int = Query(default=200, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
@@ -39,6 +41,8 @@ async def list_tasks(
         assignee_id=assignee_id,
         contact_id=contact_id,
         company_id=company_id,
+        opportunity_id=opportunity_id,
+        contract_id=contract_id,
         kind=kind,
     )
     return [service.to_out(t) for t in await service.list_tasks(db, filters, limit)]

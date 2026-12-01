@@ -47,6 +47,16 @@ class Settings(BaseSettings):
     # Fuso usado para "hoje", "atrasado" etc. (o servidor roda em UTC).
     app_timezone: str = "America/Sao_Paulo"
 
+    # Dados da CONTRATADA (a própria Integradata) usados nos contratos: {{contratada.*}}
+    company_name: str = "Integradata"
+    company_legal_name: str = "Integradata"
+    company_cnpj: str = ""
+    company_address: str = ""
+    company_city: str = "Patos de Minas"
+    company_state: str = "MG"
+    company_email: str = ""
+    company_phone: str = ""
+
     @property
     def is_production(self) -> bool:
         return self.app_env == "production"

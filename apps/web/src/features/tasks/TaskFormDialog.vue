@@ -2,6 +2,7 @@
 /** Criar ou editar tarefa (se vier `task`, edita). */
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { computed, reactive, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseDialog from '@/components/ui/BaseDialog.vue'
@@ -17,6 +18,7 @@ import {
   TASK_PRIORITY,
   errorMessage,
   fieldErrors,
+  formatDue,
   toDateOnly,
 } from '@/lib/format'
 
@@ -28,6 +30,7 @@ const props = defineProps({
 const emit = defineEmits(['close', 'saved'])
 
 const toast = useToast()
+const router = useRouter()
 const qc = useQueryClient()
 const errors = ref({})
 
@@ -50,7 +53,8 @@ watch(
   (open) => {
     if (!open) return
     errors.value = {}
-    Object.assign(form, empty(), props.defaults)
+    const { opportunity_id: _o, contract_id: _c, ...rest } = props.defaults
+    Object.assign(form, empty(), rest)
     if (props.task) {
       const t = props.task
       Object.assign(form, {
@@ -83,19 +87,46 @@ const save = useMutation({
       description: form.description,
       contact_id: form.contact?.id ?? null,
       company_id: form.company?.id ?? null,
+      // vínculos extras vindos de quem abriu o diálogo (oportunidade/contrato)
+      ...(editing.value
+        ? {}
+        : {
+            opportunity_id: props.defaults.opportunity_id ?? null,
+            contract_id: props.defaults.contract_id ?? null,
+          }),
     }
     return editing.value ? tasksApi.update(props.task.id, body) : tasksApi.create(body)
   },
   onSuccess: (task) => {
     qc.invalidateQueries({ queryKey: ['tasks'] })
     qc.invalidateQueries({ queryKey: ['today'] })
-    toast.success(editing.value ? 'Tarefa atualizada' : 'Tarefa criada')
+    if (editing.value) {
+      toast.success('Tarefa atualizada')
+    } else {
+      // Diz onde a tarefa ficou: na aba "Hoje" só aparecem as de hoje e as atrasadas.
+      const today = toDateOnly(new Date())
+      const in7 = toDateOnly(new Date(Date.now() + 7 * 86_400_000))
+      const tab = !task.due_date
+        ? 'no_date'
+        : task.due_date <= today
+          ? 'today'
+          : task.due_date <= in7
+            ? 'week'
+            : 'open'
+      const when = task.due_date ? formatDue(task.due_date, task.due_time) : 'sem prazo'
+      toast.success(`Tarefa criada (${when})`, {
+        action: {
+          label: 'Ver',
+          onClick: () => router.push({ path: '/tarefas', query: { aba: tab } }),
+        },
+      })
+    }
     emit('saved', task)
     emit('close')
   },
   onError: (err) => {
     errors.value = fieldErrors(err)
-    if (!Object.keys(errors.value).length) toast.error(errorMessage(err))
+    toast.error(errorMessage(err)) // sempre avisa: o erro pode ser de um campo sem destaque na tela
   },
 })
 </script>

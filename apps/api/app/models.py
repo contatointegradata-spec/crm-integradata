@@ -10,7 +10,18 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
 from app.modules.companies.models import Company
 from app.modules.contacts.models import Contact, ContactEmail, ContactPhone
+from app.modules.contracts.models import (
+    Contract,
+    ContractAlert,
+    ContractClause,
+    ContractCounter,
+    ContractTemplate,
+    ContractVersion,
+    Installment,
+)
 from app.modules.custom_fields.models import CustomFieldDefinition
+from app.modules.opportunities.models import Opportunity, OpportunityStageHistory
+from app.modules.pipelines.models import Pipeline, Stage
 from app.modules.tags.models import Tag, company_tags, contact_tags
 from app.modules.tasks.models import Task
 
@@ -22,7 +33,18 @@ __all__ = [
     "Contact",
     "ContactEmail",
     "ContactPhone",
+    "Contract",
+    "ContractAlert",
+    "ContractClause",
+    "ContractCounter",
+    "ContractTemplate",
+    "ContractVersion",
     "CustomFieldDefinition",
+    "Installment",
+    "Opportunity",
+    "OpportunityStageHistory",
+    "Pipeline",
+    "Stage",
     "Tag",
     "Task",
     "User",

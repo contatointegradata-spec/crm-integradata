@@ -22,4 +22,10 @@ async def test_global_search(logged_client: AsyncClient) -> None:
     assert [h["title"] for h in res["tasks"]] == ["Enviar proposta Bella"]
 
     empty = (await logged_client.get("/api/v1/search", params={"q": "zzzz"})).json()
-    assert empty == {"contacts": [], "companies": [], "tasks": []}
+    assert empty == {
+        "contacts": [],
+        "companies": [],
+        "opportunities": [],
+        "contracts": [],
+        "tasks": [],
+    }

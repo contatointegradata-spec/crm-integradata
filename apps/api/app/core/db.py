@@ -79,3 +79,9 @@ async def get_db() -> AsyncIterator[AsyncSession]:
     """Dependência do FastAPI: uma sessão por request (os testes sobrescrevem esta função)."""
     async with get_sessionmaker()() as session:
         yield session
+        # Se a requisição gerou eventos para webhooks de saída, avisa o worker para enviar já
+        # (o cron de 1 minuto do worker cobre qualquer falha aqui). Import tardio: evita ciclo.
+        if session.info.get("webhooks_pending"):
+            from app.modules.webhooks.service import kick_if_needed
+
+            await kick_if_needed(session)

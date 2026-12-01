@@ -44,6 +44,13 @@ class Settings(BaseSettings):
 
     sentry_dsn: str = ""
 
+    # Captura de leads: máximo de envios por minuto, por fonte e IP (webhook público).
+    capture_rate_limit: int = 60
+    # Webhooks de saída: tempo máximo de cada envio e se URLs de rede interna são aceitas
+    # (bloqueadas por padrão contra SSRF; só ligue se o destino estiver na mesma rede).
+    webhook_timeout_seconds: int = 10
+    webhook_allow_private_urls: bool = False
+
     # Fuso usado para "hoje", "atrasado" etc. (o servidor roda em UTC).
     app_timezone: str = "America/Sao_Paulo"
 

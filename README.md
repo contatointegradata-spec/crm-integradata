@@ -3,7 +3,8 @@
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
 contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
 
-> **Status:** Fase 2 (pipeline e contratos) concluída. Ver [roadmap](#roadmap).
+> **Status:** Fase 3 em andamento: captura de leads (site/n8n), API Keys e webhooks de saída prontos.
+> Ver [roadmap](#roadmap) e [integrações](docs/integrations.md).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
 | Camada | Tecnologia |
@@ -107,6 +108,8 @@ Todas estão documentadas em [`.env.example`](.env.example). As principais:
 | `HTTP_PORT` / `HTTPS_PORT` | Portas publicadas (local 8080/8443; VPS 80/443) |
 | `SESSION_TTL_HOURS`, `LOGIN_MAX_ATTEMPTS` | Sessão e proteção do login |
 | `SENTRY_DSN` | Monitoramento de erros (opcional) |
+| `CAPTURE_RATE_LIMIT` | Envios por minuto aceitos no webhook de captura (por fonte e IP) |
+| `WEBHOOK_TIMEOUT_SECONDS`, `WEBHOOK_ALLOW_PRIVATE_URLS` | Webhooks de saída: tempo máximo e proteção contra SSRF |
 
 ## Testes e qualidade
 
@@ -190,7 +193,8 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 - [x] **Fase 0 — Fundação:** monorepo, Docker, CI, login, layout, paleta de comandos, atalhos
 - [x] **Fase 1 — Núcleo CRM:** contatos, empresas, tags, campos personalizados, timeline, tarefas, CSV, deduplicação, busca
 - [x] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
-- [ ] **Fase 3 — Captura e Integrações:** webhooks, formulários, API Keys, automações, n8n
+- [ ] **Fase 3 — Captura e Integrações:** ✅ webhooks de captura (log, reprocessar, idempotência), ✅ API Keys,
+  ✅ webhooks de saída (HMAC + retentativas), ✅ n8n · pendente: formulários embutíveis, automações, dashboard completo
 - [ ] **Fase 4 — MCP e Busca de leads com IA**
 - [ ] **Fase 5 — Endurecimento e deploy**
 

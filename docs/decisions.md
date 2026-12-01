@@ -261,3 +261,47 @@ A pedido do dono, a cor de marca deixa de ser o roxo `#4F46E5` e passa a ser gra
 (`--color-brand` `#3F3F46`, hover `#18181B`; branco sobre ela tem contraste 10:1). O "i" vira o
 infinito da Integradata em preto, cinza e branco (`AppLogo.vue` e `public/favicon.svg`), redesenhado
 em SVG. Para usar o vetor oficial, basta trocar esses dois arquivos.
+
+## ADR-030 — Captura de leads: token por fonte, idempotência e "atualiza em vez de duplicar"
+**Data:** 2026-12-01 · **Status:** aceito
+
+Cada origem de leads (site, prospecção do n8n, Meta...) é uma `CaptureSource` com identificador
+na URL (`POST /api/v1/capture/webhook/{slug}`) e token próprio no header `X-Capture-Token`. Só o
+SHA-256 do token fica no banco (mostrado uma vez; dá para gerar outro). Um token por fonte deixa
+revogar uma origem sem afetar as outras e mostra no log de onde veio cada lead.
+
+- **Idempotência:** `Idempotency-Key` (ou `external_id`) única por fonte (constraint no banco).
+  Reenvio com a mesma chave devolve o resultado anterior (HTTP 200, `replayed: true`); se o
+  anterior deu erro, o reenvio reaproveita o mesmo registro do log.
+- **Duplicados:** contato com o mesmo e-mail/telefone é **atualizado** (tags, telefone/e-mail
+  novos, nota na timeline), nunca sobrescrito nem duplicado. Oportunidade só é criada se o
+  contato não tiver uma aberta; a tarefa de primeiro contato só nasce junto com contato ou
+  oportunidade novos.
+- **Erros:** o envio é guardado com o payload bruto e a mensagem, e pode ser **reprocessado**.
+- Mapeamento por apelidos fixos (`nome`/`name`, `whatsapp`/`telefone`/`phone`...) em vez de uma
+  tela de mapeamento: cobre o site e o n8n hoje; mapeamento configurável fica para quando houver
+  uma origem que precise.
+- Rate limit em memória (`CAPTURE_RATE_LIMIT` por minuto, por fonte e IP), como o do login (ADR-006).
+
+## ADR-031 — API Keys com escopos simples (leitura/escrita)
+**Data:** 2026-12-01 · **Status:** aceito
+
+Chaves `crm_<prefixo>_<segredo>` no header `Authorization: Bearer`, com hash SHA-256 no banco e
+o prefixo visível na tela. Escopos só `read` e `write` (mais simples de entender e suficiente para
+um único usuário; dá para refinar por recurso depois). A requisição age **em nome de quem criou a
+chave** (responsável e auditoria). Bearer dispensa CSRF (não há cookie). Gerenciar chaves e
+webhooks exige sessão de administrador no navegador (`require_session_admin`): uma chave nunca
+cria outra chave. O "último uso" é gravado no máximo uma vez por minuto.
+
+## ADR-032 — Webhooks de saída entregues pelo worker, com HMAC e retentativas
+**Data:** 2026-12-01 · **Status:** aceito
+
+`emit_event(...)` grava uma `WebhookDelivery` pendente **na mesma transação** da mudança (se ela
+for desfeita, o evento some junto). Depois do commit, `get_db` pede ao worker (ARQ) para enviar;
+o worker também varre as pendentes a cada minuto, então um Redis fora do ar só atrasa o envio.
+Cada envio leva `X-CRM-Event`, `X-CRM-Delivery` e `X-CRM-Signature: sha256=<HMAC do corpo>`.
+Falhou: tenta de novo após 1 min, 5 min, 15 min, 1 h e 4 h; depois marca como falha (dá para
+reenviar pela tela). O segredo fica legível no banco para o admin conseguir configurar o n8n
+(trade-off aceito: quem lê o banco já tem os dados de todo o CRM). Proteção contra SSRF: só
+destinos que resolvem para IP público (`WEBHOOK_ALLOW_PRIVATE_URLS` libera rede interna) e só
+https em produção; redirecionamentos não são seguidos.

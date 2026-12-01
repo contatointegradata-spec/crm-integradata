@@ -9,7 +9,8 @@
 | Cliente | Como autentica |
 |---|---|
 | Front-end (navegador) | Cookie de sessão `crm_session` (httpOnly) + header `X-CSRF-Token` em métodos que alteram dados |
-| n8n, scripts, MCP *(Fase 3/4)* | `Authorization: Bearer <api-key>` |
+| n8n, scripts, MCP | `Authorization: Bearer crm_...` (API Key; sem CSRF; chave só leitura não altera dados) |
+| Webhook de captura | `X-Capture-Token: cap_...` (token da fonte) |
 
 ### Endpoints (Fase 0)
 
@@ -136,3 +137,22 @@ aparece nos logs JSON da API, facilitando a investigação de erros.
 ## Próximas convenções (Fase 3)
 
 - `Idempotency-Key` nos endpoints de captura.
+
+### Endpoints (Fase 3 — captura e integrações)
+
+Detalhes de uso com o n8n em [integrations.md](integrations.md).
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/capture/webhook/{slug}` | **Público** (token da fonte em `X-Capture-Token`). Cria/atualiza contato, oportunidade e tarefa. `Idempotency-Key` ou `external_id` evitam duplicar. Rate limit por fonte+IP |
+| `GET/POST` | `/capture/sources` | Fontes de captura · criar (devolve o `token` uma vez) |
+| `PATCH/DELETE` | `/capture/sources/{id}` | Regras (tags, status, responsável, oportunidade, tarefa, ativa) · excluir |
+| `POST` | `/capture/sources/{id}/rotate-token` | Gera um token novo (o anterior para de funcionar) |
+| `GET` | `/capture/events` | Log de capturas (cursor; filtros `source_id`, `status` = `created`/`updated`/`error`) |
+| `POST` | `/capture/events/{id}/reprocess` | Reprocessa uma captura com erro (409 se já processada) |
+| `GET/POST` | `/api-keys` · `DELETE /api-keys/{id}` | Listar · criar (`{name, scopes}`; a chave aparece uma vez) · revogar. Só sessão de admin |
+| `GET` | `/webhooks/events` | Eventos disponíveis |
+| `GET/POST/PATCH/DELETE` | `/webhooks[/{id}]` | Webhooks de saída (`rotate_secret` no PATCH gera novo segredo). Só sessão de admin |
+| `POST` | `/webhooks/{id}/test` | Envia um evento `ping` agora e devolve o resultado |
+| `GET` | `/webhooks/{id}/deliveries` | Últimas entregas (status, tentativas, HTTP, erro) |
+| `POST` | `/webhooks/deliveries/{id}/retry` | Reenvia agora |

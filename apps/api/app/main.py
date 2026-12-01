@@ -16,7 +16,9 @@ from app.core.errors import register_error_handlers
 from app.core.logging import request_id_var, setup_logging
 from app.core.rate_limit import SlidingWindowLimiter
 from app.modules.activities.router import router as activities_router
+from app.modules.api_keys.router import router as api_keys_router
 from app.modules.auth.router import router as auth_router
+from app.modules.capture.router import router as capture_router
 from app.modules.companies.router import router as companies_router
 from app.modules.contacts.router import router as contacts_router
 from app.modules.contracts.router import router as contracts_router
@@ -32,6 +34,7 @@ from app.modules.tags.router import router as tags_router
 from app.modules.tasks.router import router as tasks_router
 from app.modules.today.router import router as today_router
 from app.modules.users.router import router as users_router
+from app.modules.webhooks.router import router as webhooks_router
 
 logger = logging.getLogger("app.access")
 
@@ -60,7 +63,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(
         title=settings.app_name,
-        version="0.3.0",
+        version="0.4.0",
         description="API interna do CRM Integradata.",
         docs_url="/docs",
         redoc_url=None,
@@ -130,6 +133,9 @@ def create_app() -> FastAPI:
         opportunities_router,
         contracts_router,
         dashboard_router,
+        capture_router,
+        api_keys_router,
+        webhooks_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

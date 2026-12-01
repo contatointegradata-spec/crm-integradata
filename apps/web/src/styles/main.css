@@ -121,3 +121,53 @@
 .slide-right-leave-to {
   transform: translateX(100%);
 }
+
+/* Documento de contrato (editor e pré-visualização): aparência de folha impressa */
+.contract-doc {
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgb(var(--color-fg));
+}
+.contract-doc h1 {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 500;
+}
+.contract-doc h2 {
+  margin: 1.4rem 0 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.contract-doc h3,
+.contract-doc h4 {
+  margin: 1rem 0 0.3rem;
+  font-weight: 500;
+}
+.contract-doc p {
+  margin: 0 0 0.6rem;
+}
+.contract-doc ul,
+.contract-doc ol {
+  margin: 0 0 0.6rem 1.25rem;
+}
+.contract-doc ul {
+  list-style: disc;
+}
+.contract-doc ol {
+  list-style: decimal;
+}
+.contract-doc blockquote {
+  border-left: 2px solid rgb(var(--color-border-strong));
+  padding-left: 0.75rem;
+  color: rgb(var(--color-muted));
+}
+.contract-doc hr {
+  margin: 1.25rem 0;
+}
+.contract-doc mark.var-missing {
+  border-radius: 3px;
+  background: rgb(var(--color-warning-soft));
+  color: rgb(var(--color-warning-fg));
+  padding: 0 2px;
+}

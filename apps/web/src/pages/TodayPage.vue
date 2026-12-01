@@ -10,8 +10,8 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TaskList from '@/features/tasks/TaskList.vue'
-import { todayApi } from '@/lib/crm'
-import { CONTACT_STATUS, timeAgo } from '@/lib/format'
+import { dashboardApi, todayApi } from '@/lib/crm'
+import { CONTACT_STATUS, formatBRL, timeAgo } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
@@ -23,6 +23,40 @@ const { data: today, isPending } = useQuery({
   queryFn: todayApi,
   refetchInterval: 5 * 60_000, // vira o dia / chegam tarefas novas
 })
+
+const { data: dash, isPending: dashPending } = useQuery({
+  queryKey: ['dashboard'],
+  queryFn: dashboardApi,
+})
+const money = computed(() => [
+  {
+    label: 'MRR',
+    value: dash.value ? formatBRL(dash.value.mrr) : '',
+    hint: dash.value ? `${dash.value.active_contracts} contrato(s) ativo(s)` : '',
+    to: '/contratos',
+  },
+  {
+    label: 'Contratos a renovar (30 dias)',
+    value: dash.value?.expiring_30d,
+    to: '/contratos?vencendo=1',
+    alert: dash.value?.expiring_30d > 0,
+  },
+  {
+    label: 'Parcelas atrasadas',
+    value: dash.value?.overdue_installments,
+    hint: dash.value?.overdue_installments ? formatBRL(dash.value.overdue_amount) : '',
+    to: '/contratos',
+    alert: dash.value?.overdue_installments > 0,
+  },
+  {
+    label: 'Pipeline em aberto',
+    value: dash.value ? formatBRL(dash.value.pipeline_open_value, { compact: true }) : '',
+    hint: dash.value
+      ? `ponderado ${formatBRL(dash.value.pipeline_weighted_value, { compact: true })}`
+      : '',
+    to: '/pipeline?visao=previsao',
+  },
+])
 
 const greeting = computed(() => {
   const h = new Date().getHours()
@@ -53,7 +87,7 @@ const metrics = computed(() => [
 const roadmap = [
   { label: 'Fundação: login, layout e paleta de comandos', done: true },
   { label: 'Contatos, empresas, tarefas e timeline', done: true },
-  { label: 'Pipeline, contratos em PDF e MRR', phase: 2 },
+  { label: 'Pipeline, contratos em PDF e MRR', done: true },
   { label: 'Captura de leads e integração com n8n', phase: 3 },
   { label: 'MCP e busca de leads com IA', phase: 4 },
 ]
@@ -86,6 +120,29 @@ const roadmap = [
         <p class="text-[13px] text-muted">{{ m.label }}</p>
         <SkeletonBlock v-if="isPending" class="mt-3 h-8 w-12" />
         <p v-else class="metric mt-3" :class="m.alert ? 'text-danger-fg' : ''">{{ m.value }}</p>
+      </RouterLink>
+    </section>
+
+    <section
+      aria-label="Receita e pipeline"
+      class="mt-3 grid grid-cols-2 gap-3 sm:mt-4 sm:gap-4 xl:grid-cols-4"
+    >
+      <RouterLink
+        v-for="m in money"
+        :key="m.label"
+        :to="m.to"
+        class="card p-4 transition-colors duration-fast hover:border-border-strong sm:p-5"
+      >
+        <p class="text-[13px] text-muted">{{ m.label }}</p>
+        <SkeletonBlock v-if="dashPending" class="mt-3 h-8 w-20" />
+        <p
+          v-else
+          class="metric mt-3 !text-[22px] sm:!text-[28px]"
+          :class="m.alert ? 'text-warning-fg' : ''"
+        >
+          {{ m.value }}
+        </p>
+        <p v-if="m.hint" class="mt-1.5 text-xs text-muted">{{ m.hint }}</p>
       </RouterLink>
     </section>
 

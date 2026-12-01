@@ -69,3 +69,51 @@ export const importsApi = {
 export const searchApi = (q, limit = 5) => api(`/search${toQuery({ q, limit })}`)
 export const todayApi = () => api('/today')
 export const usersApi = () => api('/users')
+
+// --- Fase 2: pipeline e contratos -------------------------------------------------------
+
+export const pipelinesApi = {
+  list: (params) => api(`/pipelines${toQuery(params)}`),
+  create: (body) => api('/pipelines', { method: 'POST', body }),
+  update: (id, body) => api(`/pipelines/${id}`, { method: 'PATCH', body }),
+  remove: (id) => api(`/pipelines/${id}`, { method: 'DELETE' }),
+  addStage: (id, body) => api(`/pipelines/${id}/stages`, { method: 'POST', body }),
+  reorderStages: (id, stageIds) =>
+    api(`/pipelines/${id}/stage-order`, { method: 'PUT', body: { stage_ids: stageIds } }),
+  updateStage: (id, body) => api(`/stages/${id}`, { method: 'PATCH', body }),
+  removeStage: (id, moveTo) =>
+    api(`/stages/${id}${toQuery({ move_to: moveTo })}`, { method: 'DELETE' }),
+}
+
+export const opportunitiesApi = {
+  ...resource('/opportunities'),
+  move: (id, body) => api(`/opportunities/${id}/move`, { method: 'POST', body }),
+  forecast: (pipelineId) => api(`/opportunities/forecast${toQuery({ pipeline_id: pipelineId })}`),
+  timeline: (id, cursor) => api(`/opportunities/${id}/timeline${toQuery({ cursor })}`),
+  exportUrl: (params) => `/api/v1/opportunities/export.csv${toQuery(params)}`,
+}
+
+export const contractsApi = {
+  ...resource('/contracts'),
+  setStatus: (id, status, reason) =>
+    api(`/contracts/${id}/status`, { method: 'POST', body: { status, reason } }),
+  rerender: (id) => api(`/contracts/${id}/render`, { method: 'POST' }),
+  versions: (id) => api(`/contracts/${id}/versions`),
+  timeline: (id, cursor) => api(`/contracts/${id}/timeline${toQuery({ cursor })}`),
+  generateInstallments: (id, replace = false) =>
+    api(`/contracts/${id}/installments/generate${toQuery({ replace })}`, { method: 'POST' }),
+  addInstallment: (id, body) => api(`/contracts/${id}/installments`, { method: 'POST', body }),
+  updateInstallment: (id, body) => api(`/installments/${id}`, { method: 'PATCH', body }),
+  removeInstallment: (id) => api(`/installments/${id}`, { method: 'DELETE' }),
+  runAlerts: () => api('/contracts/alerts/run', { method: 'POST' }),
+  pdfUrl: (id, download = true) => `/api/v1/contracts/${id}/pdf${toQuery({ download })}`,
+  exportUrl: (params) => `/api/v1/contracts/export.csv${toQuery(params)}`,
+}
+
+export const templatesApi = {
+  ...resource('/contract-templates'),
+  starter: () => api('/contract-templates/starter', { method: 'POST' }),
+}
+export const clausesApi = resource('/contract-clauses')
+export const contractVariablesApi = () => api('/contract-variables')
+export const dashboardApi = () => api('/dashboard/summary')

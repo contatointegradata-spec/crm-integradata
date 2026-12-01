@@ -20,12 +20,14 @@ import { computed, ref } from 'vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import { useToast } from '@/composables/useToast'
-import { activitiesApi, companiesApi, contactsApi } from '@/lib/crm'
+import { activitiesApi, companiesApi, contactsApi, contractsApi, opportunitiesApi } from '@/lib/crm'
 import { errorMessage, formatDateTime, timeAgo } from '@/lib/format'
 
 const props = defineProps({
   contactId: { type: String, default: null },
   companyId: { type: String, default: null },
+  opportunityId: { type: String, default: null },
+  contractId: { type: String, default: null },
 })
 
 const toast = useToast()
@@ -42,17 +44,20 @@ const KINDS = {
 }
 const MANUAL = ['note', 'call', 'meeting', 'email', 'whatsapp']
 
-const ownerKey = computed(() =>
-  props.contactId ? ['contacts', props.contactId] : ['companies', props.companyId],
-)
+// Dono da timeline: o primeiro id informado (oportunidade, contrato, contato ou empresa)
+const owner = computed(() => {
+  if (props.opportunityId)
+    return { key: 'opportunities', id: props.opportunityId, api: opportunitiesApi }
+  if (props.contractId) return { key: 'contracts', id: props.contractId, api: contractsApi }
+  if (props.contactId) return { key: 'contacts', id: props.contactId, api: contactsApi }
+  return { key: 'companies', id: props.companyId, api: companiesApi }
+})
+const ownerKey = computed(() => [owner.value.key, owner.value.id])
 const queryKey = computed(() => [...ownerKey.value, 'timeline'])
 
 const timeline = useInfiniteQuery({
   queryKey,
-  queryFn: ({ pageParam }) =>
-    props.contactId
-      ? contactsApi.timeline(props.contactId, pageParam)
-      : companiesApi.timeline(props.companyId, pageParam),
+  queryFn: ({ pageParam }) => owner.value.api.timeline(owner.value.id, pageParam),
   initialPageParam: null,
   getNextPageParam: (last) => last.next_cursor ?? undefined,
 })
@@ -70,6 +75,8 @@ const create = useMutation({
       body: body.value,
       contact_id: props.contactId,
       company_id: props.contactId ? null : props.companyId,
+      opportunity_id: props.opportunityId,
+      contract_id: props.contractId,
     }),
   onSuccess: () => {
     body.value = ''

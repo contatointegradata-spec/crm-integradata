@@ -7,7 +7,6 @@ import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseCheckbox from '@/components/ui/BaseCheckbox.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
-import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import { customFieldsApi } from '@/lib/crm'
@@ -16,8 +15,8 @@ import { errorMessage } from '@/lib/format'
 const ENTITIES = [
   { value: 'contact', label: 'Contatos' },
   { value: 'company', label: 'Empresas' },
-  { value: 'opportunity', label: 'Oportunidades (Fase 2)' },
-  { value: 'contract', label: 'Contratos (Fase 2)' },
+  { value: 'opportunity', label: 'Oportunidades' },
+  { value: 'contract', label: 'Contratos' },
 ]
 const TYPES = [
   { value: 'text', label: 'Texto' },
@@ -167,9 +166,6 @@ async function askRemove(field) {
           Criar campo
         </BaseButton>
       </div>
-      <StatusBadge v-if="entity === 'opportunity' || entity === 'contract'" tone="info">
-        Os campos já ficam definidos e aparecem quando o módulo chegar (Fase 2).
-      </StatusBadge>
     </form>
   </div>
 </template>

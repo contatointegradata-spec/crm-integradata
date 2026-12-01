@@ -1,14 +1,27 @@
 <script setup>
-import { ChevronDown, Keyboard, Menu, Plus, Search } from 'lucide-vue-next'
+import { Check, ChevronDown, Keyboard, Menu, Plus, Search } from 'lucide-vue-next'
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import UserMenu from '@/components/layout/UserMenu.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseTooltip from '@/components/ui/BaseTooltip.vue'
 import KbdKey from '@/components/ui/KbdKey.vue'
+import PopoverPanel from '@/components/ui/PopoverPanel.vue'
+import { usePipelines } from '@/composables/usePipelines'
 import { modKeyLabel } from '@/lib/hotkeys'
 import { useUiStore } from '@/stores/ui'
 
 const ui = useUiStore()
+const router = useRouter()
+const { pipelines, current, select } = usePipelines()
+const pipelineOpen = ref(false)
+
+function choosePipeline(id, close) {
+  select(id)
+  close()
+  if (router.currentRoute.value.name !== 'pipeline') router.push('/pipeline')
+}
 </script>
 
 <template>
@@ -40,19 +53,47 @@ const ui = useUiStore()
     </button>
 
     <div class="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-      <!-- Seletor de pipeline: funcional na Fase 2 -->
-      <BaseTooltip text="Pipelines chegam na Fase 2" placement="bottom">
-        <button
-          type="button"
-          disabled
-          class="hidden h-9 items-center gap-2 rounded-md px-3 text-[13px] font-normal text-muted opacity-70 lg:flex"
-          aria-label="Selecionar pipeline (em breve)"
-        >
-          <span class="size-2 rounded-full bg-brand/60" aria-hidden="true" />
-          Prospecção (outbound)
-          <ChevronDown class="size-3.5" aria-hidden="true" />
-        </button>
-      </BaseTooltip>
+      <!-- Seletor de pipeline: troca o pipeline exibido no kanban/previsão -->
+      <PopoverPanel v-if="pipelines.length" v-model:open="pipelineOpen" align="right" width="w-60">
+        <template #trigger="{ toggle }">
+          <button
+            type="button"
+            data-popover-trigger
+            class="hidden h-9 items-center gap-2 rounded-md px-3 text-[13px] font-normal text-muted transition-colors duration-fast hover:bg-surface-muted hover:text-fg lg:flex"
+            :aria-expanded="pipelineOpen"
+            aria-label="Selecionar pipeline"
+            @click="toggle"
+          >
+            <span class="size-2 rounded-full bg-brand" aria-hidden="true" />
+            {{ current?.name }}
+            <ChevronDown class="size-3.5" aria-hidden="true" />
+          </button>
+        </template>
+        <template #default="{ close }">
+          <p class="px-2 pb-1 pt-1 text-[11px] uppercase tracking-wider text-subtle">Pipelines</p>
+          <button
+            v-for="p in pipelines"
+            :key="p.id"
+            type="button"
+            class="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-surface-muted"
+            @click="choosePipeline(p.id, close)"
+          >
+            <Check
+              class="size-3.5"
+              :class="p.id === current?.id ? 'text-brand' : 'invisible'"
+              aria-hidden="true"
+            />
+            {{ p.name }}
+          </button>
+          <RouterLink
+            to="/configuracoes?secao=pipelines"
+            class="mt-1 block border-t border-border px-2 pt-2 text-xs text-muted hover:text-brand"
+            @click="close"
+          >
+            Configurar pipelines
+          </RouterLink>
+        </template>
+      </PopoverPanel>
 
       <BaseButton size="sm" class="hidden sm:inline-flex" @click="ui.openPalette('Novo')">
         <Plus class="size-4" aria-hidden="true" /> Novo

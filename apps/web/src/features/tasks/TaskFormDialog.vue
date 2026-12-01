@@ -50,7 +50,8 @@ watch(
   (open) => {
     if (!open) return
     errors.value = {}
-    Object.assign(form, empty(), props.defaults)
+    const { opportunity_id: _o, contract_id: _c, ...rest } = props.defaults
+    Object.assign(form, empty(), rest)
     if (props.task) {
       const t = props.task
       Object.assign(form, {
@@ -83,6 +84,13 @@ const save = useMutation({
       description: form.description,
       contact_id: form.contact?.id ?? null,
       company_id: form.company?.id ?? null,
+      // vínculos extras vindos de quem abriu o diálogo (oportunidade/contrato)
+      ...(editing.value
+        ? {}
+        : {
+            opportunity_id: props.defaults.opportunity_id ?? null,
+            contract_id: props.defaults.contract_id ?? null,
+          }),
     }
     return editing.value ? tasksApi.update(props.task.id, body) : tasksApi.create(body)
   },

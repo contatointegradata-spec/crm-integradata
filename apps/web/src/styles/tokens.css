@@ -36,6 +36,10 @@
   --color-info-soft: 239 248 255;
   --color-info-fg: 23 92 211;
 
+  /* Séries de gráficos (validadas para daltonismo; ver ADR-027) */
+  --color-series-1: 37 125 224; /* #257DE0 azul */
+  --color-series-2: 244 114 48; /* #F47230 laranja */
+
   /* Forma */
   --radius-sm: 6px;
   --radius-md: 8px;
@@ -75,5 +79,7 @@
   --color-subtle: 112 118 134;
   --color-brand-soft: 35 33 74;
   --color-brand-fg: 165 160 255;
+  --color-series-1: 51 140 237; /* #338CED */
+  --color-series-2: 231 102 36; /* #E76624 */
   color-scheme: dark;
 }

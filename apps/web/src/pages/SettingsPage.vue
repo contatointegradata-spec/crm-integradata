@@ -4,6 +4,8 @@ import { useRoute, useRouter } from 'vue-router'
 
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import CustomFieldsSettings from '@/features/custom-fields/CustomFieldsSettings.vue'
+import TemplatesSettings from '@/features/contracts/TemplatesSettings.vue'
+import PipelinesSettings from '@/features/pipeline/PipelinesSettings.vue'
 import TagsSettings from '@/features/tags/TagsSettings.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -15,8 +17,8 @@ const SECTIONS = [
   { key: 'tags', label: 'Tags' },
   { key: 'campos', label: 'Campos personalizados' },
   { key: 'perfil', label: 'Perfil' },
-  { key: 'pipelines', label: 'Pipelines e etapas', phase: 2 },
-  { key: 'contratos', label: 'Templates de contrato', phase: 2 },
+  { key: 'pipelines', label: 'Pipelines e etapas' },
+  { key: 'contratos', label: 'Templates de contrato' },
   { key: 'api', label: 'API Keys', phase: 3 },
   { key: 'webhooks', label: 'Webhooks de saída', phase: 3 },
   { key: 'integracoes', label: 'Integrações', phase: 3 },
@@ -52,10 +54,16 @@ const current = computed(() => SECTIONS.find((s) => s.key === route.query.secao)
         </ul>
       </nav>
 
-      <section :aria-label="current.label" class="min-w-0 max-w-3xl">
+      <section
+        :aria-label="current.label"
+        class="min-w-0"
+        :class="current.key === 'contratos' ? 'max-w-5xl' : 'max-w-3xl'"
+      >
         <h2 class="mb-4 text-lg font-light">{{ current.label }}</h2>
         <TagsSettings v-if="current.key === 'tags'" />
         <CustomFieldsSettings v-else-if="current.key === 'campos'" />
+        <PipelinesSettings v-else-if="current.key === 'pipelines'" />
+        <TemplatesSettings v-else-if="current.key === 'contratos'" />
         <dl v-else-if="current.key === 'perfil'" class="space-y-3 text-sm">
           <div class="flex gap-4">
             <dt class="w-32 text-muted">Nome</dt>

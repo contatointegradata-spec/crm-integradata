@@ -12,6 +12,8 @@ const PAGES = {
   contacts: () => import('@/pages/ContactsPage.vue'),
   companies: () => import('@/pages/CompaniesPage.vue'),
   tasks: () => import('@/pages/TasksPage.vue'),
+  pipeline: () => import('@/pages/PipelinePage.vue'),
+  contracts: () => import('@/pages/ContractsPage.vue'),
   settings: () => import('@/pages/SettingsPage.vue'),
 }
 
@@ -39,6 +41,20 @@ const detailRoutes = [
     component: () => import('@/pages/ContactDetailPage.vue'),
     props: true,
     meta: { title: 'Contato' },
+  },
+  {
+    path: 'pipeline/:id',
+    name: 'opportunity',
+    component: () => import('@/pages/OpportunityDetailPage.vue'),
+    props: true,
+    meta: { title: 'Oportunidade' },
+  },
+  {
+    path: 'contratos/:id',
+    name: 'contract',
+    component: () => import('@/pages/ContractDetailPage.vue'),
+    props: true,
+    meta: { title: 'Contrato' },
   },
   {
     path: 'empresas/duplicadas',

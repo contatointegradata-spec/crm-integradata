@@ -16,11 +16,11 @@
   --color-muted: 91 97 114; /* #5B6172 — AA sobre branco */
   --color-subtle: 134 141 156; /* #868D9C — só placeholders e detalhes decorativos */
 
-  /* Marca (botão primário, item ativo, links, foco) */
-  --color-brand: 79 70 229; /* #4F46E5 */
-  --color-brand-hover: 67 56 202; /* #4338CA */
-  --color-brand-soft: 238 242 255; /* #EEF2FF */
-  --color-brand-fg: 67 56 202;
+  /* Marca (botão primário, item ativo, links, foco): grafite, como o logo da Integradata */
+  --color-brand: 63 63 70; /* #3F3F46 — branco sobre ele: contraste 10:1 */
+  --color-brand-hover: 24 24 27; /* #18181B */
+  --color-brand-soft: 241 241 243; /* #F1F1F3 */
+  --color-brand-fg: 39 39 42; /* #27272A */
 
   /* Status: fundo pastel + texto escuro */
   --color-success: 18 183 106;
@@ -77,8 +77,10 @@
   --color-fg: 236 238 243;
   --color-muted: 160 166 181;
   --color-subtle: 112 118 134;
-  --color-brand-soft: 35 33 74;
-  --color-brand-fg: 165 160 255;
+  --color-brand: 212 212 216;
+  --color-brand-hover: 244 244 245;
+  --color-brand-soft: 39 39 42;
+  --color-brand-fg: 228 228 231;
   --color-series-1: 51 140 237; /* #338CED */
   --color-series-2: 231 102 36; /* #E76624 */
   color-scheme: dark;

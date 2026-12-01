@@ -14,7 +14,7 @@ import { errorMessage } from '@/lib/format'
 
 const COLORS = [
   ['neutral', 'Cinza'],
-  ['brand', 'Roxo'],
+  ['brand', 'Grafite'],
   ['info', 'Azul'],
   ['success', 'Verde'],
   ['warning', 'Laranja'],

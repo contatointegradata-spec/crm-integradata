@@ -253,3 +253,11 @@ tem sempre a opção "Ver tabela".
 Valores monetários usam `Numeric(14,2)` no banco, `Decimal` no Python (arredondamento comercial
 em `app/core/money.py`) e trafegam como string (`"1500.00"`) — float erraria centavos. No front,
 `MoneyInput` aceita "1.500,00" e entrega a string decimal; `formatBRL` exibe.
+
+## ADR-029 — Identidade visual: grafite e logo do infinito
+**Data:** 2026-12-01 · **Status:** aceito (substitui a sugestão de cor do ADR-003)
+
+A pedido do dono, a cor de marca deixa de ser o roxo `#4F46E5` e passa a ser grafite
+(`--color-brand` `#3F3F46`, hover `#18181B`; branco sobre ela tem contraste 10:1). O "i" vira o
+infinito da Integradata em preto, cinza e branco (`AppLogo.vue` e `public/favicon.svg`), redesenhado
+em SVG. Para usar o vetor oficial, basta trocar esses dois arquivos.

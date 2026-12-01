@@ -241,7 +241,11 @@ async def deliver(
         await db.flush()
         return delivery
 
-    body = json.dumps(delivery.payload, ensure_ascii=False, separators=(",", ":")).encode()
+    # JSON compacto com chaves ordenadas: o destino consegue refazer exatamente este texto com
+    # JSON.stringify(corpo) (o n8n não garante a ordem original das chaves) e conferir o HMAC.
+    body = json.dumps(
+        delivery.payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True
+    ).encode()
     headers = {
         "Content-Type": "application/json",
         "User-Agent": USER_AGENT,

@@ -53,6 +53,11 @@ async def test_delivery_is_signed_with_hmac(db: AsyncSession) -> None:
     payload = json.loads(seen["body"])
     assert payload["event"] == "lead.captured"
     assert payload["data"]["contact"]["name"] == "Ana"
+    # Corpo canônico (chaves ordenadas, sem espaços): o destino refaz o texto e confere o HMAC.
+    assert (
+        seen["body"]
+        == json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
+    )
     assert endpoint.last_status == "success"
 
 

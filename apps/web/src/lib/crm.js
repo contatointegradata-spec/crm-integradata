@@ -117,3 +117,29 @@ export const templatesApi = {
 export const clausesApi = resource('/contract-clauses')
 export const contractVariablesApi = () => api('/contract-variables')
 export const dashboardApi = () => api('/dashboard/summary')
+
+// --- Fase 3: captura de leads, API Keys e webhooks de saída ---
+
+export const captureApi = {
+  sources: () => api('/capture/sources'),
+  createSource: (body) => api('/capture/sources', { method: 'POST', body }),
+  updateSource: (id, body) => api(`/capture/sources/${id}`, { method: 'PATCH', body }),
+  rotateToken: (id) => api(`/capture/sources/${id}/rotate-token`, { method: 'POST' }),
+  removeSource: (id) => api(`/capture/sources/${id}`, { method: 'DELETE' }),
+  events: (params) => api(`/capture/events${toQuery(params)}`),
+  reprocess: (id) => api(`/capture/events/${id}/reprocess`, { method: 'POST' }),
+}
+
+export const apiKeysApi = {
+  list: () => api('/api-keys'),
+  create: (body) => api('/api-keys', { method: 'POST', body }),
+  revoke: (id) => api(`/api-keys/${id}`, { method: 'DELETE' }),
+}
+
+export const webhooksApi = {
+  ...resource('/webhooks'),
+  events: () => api('/webhooks/events'),
+  test: (id) => api(`/webhooks/${id}/test`, { method: 'POST' }),
+  deliveries: (id) => api(`/webhooks/${id}/deliveries`),
+  retry: (deliveryId) => api(`/webhooks/deliveries/${deliveryId}/retry`, { method: 'POST' }),
+}

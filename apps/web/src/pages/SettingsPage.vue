@@ -5,6 +5,8 @@ import { useRoute, useRouter } from 'vue-router'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import CustomFieldsSettings from '@/features/custom-fields/CustomFieldsSettings.vue'
 import TemplatesSettings from '@/features/contracts/TemplatesSettings.vue'
+import ApiKeysSettings from '@/features/integrations/ApiKeysSettings.vue'
+import WebhooksSettings from '@/features/integrations/WebhooksSettings.vue'
 import PipelinesSettings from '@/features/pipeline/PipelinesSettings.vue'
 import TagsSettings from '@/features/tags/TagsSettings.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -19,8 +21,8 @@ const SECTIONS = [
   { key: 'perfil', label: 'Perfil' },
   { key: 'pipelines', label: 'Pipelines e etapas' },
   { key: 'contratos', label: 'Templates de contrato' },
-  { key: 'api', label: 'API Keys', phase: 3 },
-  { key: 'webhooks', label: 'Webhooks de saída', phase: 3 },
+  { key: 'api', label: 'API Keys' },
+  { key: 'webhooks', label: 'Webhooks de saída' },
   { key: 'integracoes', label: 'Integrações', phase: 3 },
   { key: 'auditoria', label: 'Log de auditoria', phase: 3 },
 ]
@@ -64,6 +66,8 @@ const current = computed(() => SECTIONS.find((s) => s.key === route.query.secao)
         <CustomFieldsSettings v-else-if="current.key === 'campos'" />
         <PipelinesSettings v-else-if="current.key === 'pipelines'" />
         <TemplatesSettings v-else-if="current.key === 'contratos'" />
+        <ApiKeysSettings v-else-if="current.key === 'api'" />
+        <WebhooksSettings v-else-if="current.key === 'webhooks'" />
         <dl v-else-if="current.key === 'perfil'" class="space-y-3 text-sm">
           <div class="flex gap-4">
             <dt class="w-32 text-muted">Nome</dt>

@@ -95,8 +95,7 @@ export const NAV_ITEMS = [
     icon: Inbox,
     hotkey: 'a',
     phase: 3,
-    description: 'Webhooks de entrada (n8n, site, Meta, WhatsApp) e formulários embutíveis.',
-    planned: ['Token por fonte e idempotência', 'Regras de entrada', 'Log com reprocessar'],
+    description: 'Leads do site e do n8n entram sozinhos: contato, oportunidade e tarefa.',
   },
   {
     name: 'leads',

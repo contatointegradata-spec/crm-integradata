@@ -53,5 +53,8 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 - [x] Fase 1: núcleo CRM (contatos, empresas, tags, campos personalizados, timeline, tarefas,
   CSV, duplicados, busca)
 - [x] Fase 2: pipeline e contratos (kanban, forecast, templates TipTap, PDF WeasyPrint, parcelas,
-  alertas diários no worker, MRR) · [ ] Fase 3: captura e n8n
+  alertas diários no worker, MRR)
+- [~] Fase 3: ✅ captura (`modules/capture`), API Keys (`modules/api_keys`, Bearer em
+  `get_current_user`), webhooks de saída (`modules/webhooks`, `emit_event` nos services + job
+  `deliver_webhooks`) · [ ] formulários embutíveis, automações, dashboard completo
 - [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy

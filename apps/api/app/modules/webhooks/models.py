@@ -24,7 +24,7 @@ class WebhookEndpoint(UUIDPkMixin, TimestampMixin, Base):
 
     name: Mapped[str] = mapped_column(String(100))
     url: Mapped[str] = mapped_column(String(500))
-    # Segredo do HMAC. Fica legível para o admin conseguir configurar o destino (ADR-022).
+    # Segredo do HMAC. Fica legível para o admin conseguir configurar o destino (ADR-032).
     secret: Mapped[str] = mapped_column(String(100))
     events: Mapped[list[str]] = mapped_column(JSONType, default=list)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)

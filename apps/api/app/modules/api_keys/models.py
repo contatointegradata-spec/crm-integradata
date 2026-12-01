@@ -10,7 +10,7 @@ from app.core.db import Base, JSONType, TimestampMixin, UUIDPkMixin
 if TYPE_CHECKING:
     from app.modules.auth.models import User
 
-# Escopos simples (ADR-020): leitura (GET) e escrita (POST/PUT/PATCH/DELETE).
+# Escopos simples (ADR-031): leitura (GET) e escrita (POST/PUT/PATCH/DELETE).
 API_KEY_SCOPES = ("read", "write")
 
 

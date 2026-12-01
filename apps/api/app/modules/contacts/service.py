@@ -252,6 +252,10 @@ async def create_contact(
         actor=actor,
         meta={"source": contact.source} if contact.source else None,
     )
+    # Import tardio: webhooks.service importa os modelos de contato.
+    from app.modules.webhooks.service import contact_data, emit_event
+
+    await emit_event(db, "contact.created", await contact_data(db, contact))
     return contact
 
 

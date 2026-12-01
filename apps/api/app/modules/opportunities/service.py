@@ -187,6 +187,9 @@ async def create_opportunity(db: AsyncSession, data: OpportunityIn, actor: User)
         opportunity_id=opp.id,
         actor=actor,
     )
+    from app.modules.webhooks.service import emit_event, opportunity_data
+
+    await emit_event(db, "opportunity.created", await opportunity_data(db, opp))
     return opp
 
 
@@ -304,6 +307,11 @@ async def move_opportunity(db: AsyncSession, opp: Opportunity, data: MoveIn, act
         meta={"from": str(previous.id), "to": str(stage.id), "kind": stage.kind},
     )
     await db.flush()
+    from app.modules.webhooks.service import emit_event, opportunity_data
+
+    await emit_event(
+        db, "opportunity.stage_changed", await opportunity_data(db, opp, previous_stage=previous)
+    )
     return stage.kind == "won" and previous.kind != "won"
 
 

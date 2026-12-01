@@ -30,6 +30,9 @@ Single-tenant: sem multiempresa, cadastro público, billing ou planos.
   `['contacts', id]`, `['contacts', id, 'timeline']`. Componentes de domínio em `src/features/<m>/`.
 - Validação BR (telefone E.164, CNPJ, UF, CEP, URL) em `app/core/validators.py` / `app/core/text.py`.
 - Listas: paginação por cursor (`app/core/pagination.py`), busca por `search_text` normalizado.
+- Dinheiro: `Numeric(14,2)` no banco, `Decimal` no Python, string decimal no JSON
+  (`app/core/money.py`; no front `formatBRL`/`parseBRL` e `MoneyInput`).
+- Scripts/CLI/worker precisam de `import app.models` (FKs entre módulos).
 - Erros da API: `AppError(status, code, message)` → `{code, message, details}`.
 - Rotas protegidas: `Depends(get_current_user)`; CSRF exigido automaticamente em métodos de escrita.
 - Entidades principais: UUID, `created_at/updated_at`, soft delete (`deleted_at`), auditoria via
@@ -48,5 +51,7 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 ## Estado atual
 - [x] Fase 0: fundação (auth, layout, paleta Ctrl+K, atalhos, CI, Docker)
 - [x] Fase 1: núcleo CRM (contatos, empresas, tags, campos personalizados, timeline, tarefas,
-  CSV, duplicados, busca) · [ ] Fase 2: pipeline e contratos · [ ] Fase 3: captura e n8n
+  CSV, duplicados, busca)
+- [x] Fase 2: pipeline e contratos (kanban, forecast, templates TipTap, PDF WeasyPrint, parcelas,
+  alertas diários no worker, MRR) · [ ] Fase 3: captura e n8n
 - [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy

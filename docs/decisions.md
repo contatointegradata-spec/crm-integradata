@@ -203,3 +203,53 @@ Os componentes que a Fase 1 pediu (select, combobox de empresa, seletor de tags,
 edição inline, tabela) ficaram simples o bastante para escrever à mão com `<select>` e
 `<input type="date">` nativos, mantendo o visual leve e sem dependência nova. Radix Vue continua
 a opção quando surgir algo realmente complexo (date-range, menu de contexto, drag & drop da Fase 2).
+
+## ADR-024 — Kanban carrega o pipeline inteiro (sem cursor)
+**Data:** 2026-12-01 · **Status:** aceito
+
+`GET /opportunities` devolve a lista completa (limite padrão 500, máx. 2.000) na ordem do kanban,
+em vez de paginar por cursor: cada coluna precisa de todos os seus cards e dos totais. A ordem
+dentro da coluna é um `position` float (inserir entre dois cards = média das posições, sem
+renumerar). O arrasto usa SortableJS em modo ponteiro (`forceFallback`) e atualização otimista;
+se a API recusar, a lista é recarregada.
+**Consequência:** com milhares de oportunidades abertas num pipeline, filtrar por responsável/
+período no kanban passa a ser necessário (ganhas/perdidas antigas podem sair da visão).
+
+## ADR-025 — Contratos: texto como HTML sanitizado, PDF com WeasyPrint
+**Data:** 2026-12-01 · **Status:** aceito
+
+Templates são editados no TipTap (HTML) com variáveis `{{chave}}`. Ao criar o contrato, as
+variáveis são trocadas pelos dados (escapados) e o **texto final fica gravado no contrato** — mudar
+o template depois não altera contratos existentes. Todo HTML passa por `nh3` (lista de tags,
+`style` só com `text-align`). O PDF é gerado no servidor com WeasyPrint, sem acesso a recursos
+externos (`url_fetcher` bloqueia tudo). O texto só pode ser editado em rascunho/enviado; cada
+alteração gera uma versão (`contract_versions`).
+**Consequência:** a imagem da API instala pango/harfbuzz (o build falha se faltar); assinatura
+eletrônica (Autentique/ClickSign) entra depois atrás de um `SignatureProvider`.
+
+## ADR-026 — Numeração INT-AAAA-NNNN com contador travado
+**Data:** 2026-12-01 · **Status:** aceito
+
+Tabela `contract_counters(year, last_number)` lida com `SELECT ... FOR UPDATE` dentro da
+transação que cria o contrato: dois contratos simultâneos nunca pegam o mesmo número, e números
+de contratos excluídos não são reaproveitados.
+
+## ADR-027 — Alertas de contrato no worker (ARQ cron), idempotentes
+**Data:** 2026-12-01 · **Status:** aceito
+
+Todo dia às 07:05 (Brasília) o worker roda `run_alerts`: cria uma tarefa no menor limite atingido
+(30/15/7 dias) para vencimento e reajuste, marca "em renovação" a 30 dias, renova automaticamente
+(estende a vigência e lança as mensalidades) ou encerra quando a vigência acaba. A tabela
+`contract_alerts` registra o que já virou tarefa, então rodar de novo não duplica. Também roda ao
+subir o worker e por `POST /contracts/alerts/run`.
+**MRR** = soma do valor mensal dos contratos ativos/em renovação. **Receita prevista** = parcelas
+por vencimento; **realizada** = pagamentos pela data do pagamento. As cores do gráfico
+(azul/laranja) passaram no validador de daltonismo; como o laranja tem contraste < 3:1, o gráfico
+tem sempre a opção "Ver tabela".
+
+## ADR-028 — Dinheiro como Decimal/Numeric e string no JSON
+**Data:** 2026-12-01 · **Status:** aceito
+
+Valores monetários usam `Numeric(14,2)` no banco, `Decimal` no Python (arredondamento comercial
+em `app/core/money.py`) e trafegam como string (`"1500.00"`) — float erraria centavos. No front,
+`MoneyInput` aceita "1.500,00" e entrega a string decimal; `formatBRL` exibe.

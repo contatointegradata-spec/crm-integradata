@@ -3,7 +3,7 @@
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
 contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
 
-> **Status:** Fase 1 (núcleo do CRM) concluída. Ver [roadmap](#roadmap).
+> **Status:** Fase 2 (pipeline e contratos) concluída. Ver [roadmap](#roadmap).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
 | Camada | Tecnologia |
@@ -43,7 +43,8 @@ make seed                     # cria o admin de desenvolvimento
 
 Acesse **http://localhost:8080** e entre com `admin@integradata.local` / `admin-dev-12345`
 (definidos em `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). O seed também cria empresas,
-contatos e tarefas de exemplo em pt-BR (só se o banco estiver vazio).
+contatos, tarefas, oportunidades, um template e um contrato ativo de exemplo em pt-BR (só se o
+banco estiver vazio).
 
 | URL | O quê |
 |---|---|
@@ -99,6 +100,7 @@ Todas estão documentadas em [`.env.example`](.env.example). As principais:
 | `APP_ENV` | `development` / `production` |
 | `SECRET_KEY` | Chave secreta. **Obrigatório trocar em produção** (a API não sobe com o valor de exemplo) |
 | `APP_TIMEZONE` | Fuso do negócio para "hoje"/"atrasada" nas tarefas (padrão `America/Sao_Paulo`) |
+| `COMPANY_*` | Dados da Integradata usados nos contratos (`{{contratada.nome}}`, CNPJ, endereço, e-mail...) |
 | `POSTGRES_*`, `DATABASE_URL` | Banco de dados |
 | `REDIS_URL` | Redis (fila de jobs) |
 | `SITE_ADDRESS` | `:80` local; o domínio em produção (HTTPS automático) |
@@ -140,6 +142,29 @@ build do front, validação do compose e build das imagens Docker.
   registro que fica.
 - **Busca global** na paleta `Ctrl/⌘ + K` (contatos, empresas e tarefas).
 
+## Fase 2: pipeline e contratos
+
+- **Pipeline**: dois pipelines prontos (*Prospecção (outbound)* e *Projetos/Vendas*), etapas
+  configuráveis (nome, cor, probabilidade, aberta/ganha/perdida) em Configurações. Seletor de
+  pipeline no topo.
+- **Kanban** com arrastar e soltar (otimista; volta sozinho se a API recusar), **Lista** com
+  exportação CSV e **Previsão** (forecast ponderado pela probabilidade, por mês e por etapa).
+- **Oportunidades** com valor único e/ou recorrente (MRR), previsão de fechamento, produtos,
+  histórico de etapas e timeline. **Perdida** pede o motivo; **Ganha** oferece gerar o contrato.
+- **Templates de contrato** no editor de texto rico (TipTap) com **variáveis**
+  (`{{empresa.razao_social}}`, `{{valor}}`, `{{valor_extenso}}`, `{{vigencia_fim}}`...) e
+  **cláusulas reutilizáveis**. Botão para criar um **modelo inicial** de prestação de serviços.
+- **Contratos** numerados (`INT-2026-0001`), status rascunho → enviado → assinado → ativo →
+  em renovação → encerrado/cancelado, **versões do texto** (travado após a assinatura) e **PDF**.
+- **Parcelas**: geradas ao ativar (implantação parcelada + mensalidades até o fim da vigência),
+  pagar com um clique, atrasadas em destaque.
+- **Alertas diários** (worker): tarefas 30/15/7 dias antes do vencimento e do reajuste, status
+  "em renovação", **renovação automática** (com novas mensalidades) e encerramento.
+- **MRR/ARR**, contratos a vencer, parcelas atrasadas e **receita prevista × recebida** na tela de
+  Contratos e no **Hoje**.
+
+> O modelo inicial de contrato é genérico: revise com seu jurídico antes de usar com clientes.
+
 ## Interface
 
 - **Ctrl/⌘ + K**: paleta de comandos · **/**: buscar · **?**: atalhos · **N**: novo · **[**: recolher menu
@@ -164,7 +189,7 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 
 - [x] **Fase 0 — Fundação:** monorepo, Docker, CI, login, layout, paleta de comandos, atalhos
 - [x] **Fase 1 — Núcleo CRM:** contatos, empresas, tags, campos personalizados, timeline, tarefas, CSV, deduplicação, busca
-- [ ] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
+- [x] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
 - [ ] **Fase 3 — Captura e Integrações:** webhooks, formulários, API Keys, automações, n8n
 - [ ] **Fase 4 — MCP e Busca de leads com IA**
 - [ ] **Fase 5 — Endurecimento e deploy**

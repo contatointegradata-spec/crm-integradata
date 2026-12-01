@@ -92,8 +92,10 @@ eventos. Cada envio é um `POST` JSON:
 
 Headers: `X-CRM-Event`, `X-CRM-Delivery` (id único, use para não processar duas vezes) e
 `X-CRM-Signature: sha256=<hex>`, o HMAC-SHA256 do corpo com o **segredo** mostrado na tela.
-Para conferir no n8n: nó **Crypto** (Hmac, SHA256, segredo) sobre `JSON.stringify($json.body)` e
-compare com o header. Se o destino não responder 2xx, o CRM tenta de novo após 1 min, 5 min,
+O corpo vai como JSON compacto **com as chaves em ordem alfabética**, então
+`JSON.stringify($json.body)` no n8n reproduz exatamente o texto assinado. Para conferir: nó **Crypto**
+(versão 1, ação Hmac, SHA256, campo Secret = segredo) sobre `JSON.stringify($json.body)` e compare
+`'sha256=' + resultado` com o header (o fluxo "06 - Eventos do CRM" já faz isso). Se o destino não responder 2xx, o CRM tenta de novo após 1 min, 5 min,
 15 min, 1 h e 4 h; o histórico e o "Reenviar agora" ficam na mesma tela.
 
 ## API REST com API Key

@@ -24,13 +24,16 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.automations.router import router as automations_router
 from app.modules.capture.router import router as capture_router
+from app.modules.catalog.router import router as catalog_router
 from app.modules.companies.router import router as companies_router
 from app.modules.contacts.router import router as contacts_router
 from app.modules.contracts.router import router as contracts_router
+from app.modules.conversations.router import router as conversations_router
 from app.modules.custom_fields.router import router as custom_fields_router
 from app.modules.dashboard.reports import router as reports_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dedupe.router import router as dedupe_router
+from app.modules.followups.router import router as followups_router
 from app.modules.forms.router import router as forms_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
@@ -167,6 +170,9 @@ def create_app() -> FastAPI:
         marketing_router,
         media_router,
         leads_router,
+        catalog_router,
+        conversations_router,
+        followups_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

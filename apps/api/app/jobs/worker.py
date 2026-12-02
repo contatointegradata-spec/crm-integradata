@@ -14,7 +14,8 @@ Jobs:
 - `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
 - `publish_posts` (todo minuto): publicações agendadas no Facebook/Instagram.
 
-Próximas fases: busca de leads.
+- `followups_due` (todo minuto): follow-ups vencidos viram o evento `followup.due` (n8n envia).
+- `followups_remarketing` (todo dia às 08:40): inicia as cadências de remarketing.
 """
 
 import logging
@@ -110,6 +111,29 @@ async def publish_posts(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
+async def followups_due(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada minuto: avisa o n8n (evento `followup.due`) dos follow-ups que venceram."""
+    from app.modules.followups.service import dispatch_due
+
+    async with get_sessionmaker()() as db:
+        result = await dispatch_due(db)
+        await db.commit()
+    if any(result.values()):
+        logger.info("follow-ups", extra=result)
+    return result
+
+
+async def followups_remarketing(ctx: dict[str, Any]) -> dict[str, int]:
+    """Todo dia: coloca nas cadências de remarketing quem foi perdido/sumiu há N dias."""
+    from app.modules.followups.service import scan_remarketing
+
+    async with get_sessionmaker()() as db:
+        result = await scan_remarketing(db)
+        await db.commit()
+    logger.info("remarketing", extra=result)
+    return result
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     setup_logging(get_settings().log_level)
     logger.info("worker iniciado")
@@ -123,6 +147,8 @@ class WorkerSettings:
         automation_schedule,
         sync_meta,
         publish_posts,
+        followups_due,
+        followups_remarketing,
     ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
@@ -131,6 +157,8 @@ class WorkerSettings:
         cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
         cron(publish_posts, second=30),  # todo minuto (no segundo 30)
         cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
+        cron(followups_due, second=15),  # todo minuto (o deliver_webhooks entrega no seguinte)
+        cron(followups_remarketing, hour=11, minute=40),  # 08:40 em Brasília
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url or "redis://localhost:6379/0")

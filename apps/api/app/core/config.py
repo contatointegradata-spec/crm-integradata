@@ -69,6 +69,9 @@ class Settings(BaseSettings):
     # Custo estimado por chamada de Text Search com os campos usados (confira na tabela do Google).
     leads_places_cost_usd: float = 0.035
 
+    # Follow-up pelo WhatsApp: no máximo N envios por dia (protege o número contra bloqueio).
+    followup_daily_limit: int = 40
+
     # Pasta das imagens enviadas pelo CRM (publicações e anúncios). No Docker: volume "media".
     media_dir: str = "./data/media"
     media_max_mb: int = 8

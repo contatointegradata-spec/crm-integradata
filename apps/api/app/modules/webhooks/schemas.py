@@ -7,7 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 from app.core.validators import Name
 
 WebhookEvent = Literal[
-    "lead.captured", "contact.created", "opportunity.created", "opportunity.stage_changed"
+    "lead.captured",
+    "lead.qualified",
+    "contact.created",
+    "opportunity.created",
+    "opportunity.stage_changed",
+    "followup.due",
 ]
 
 

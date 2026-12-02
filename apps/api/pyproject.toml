@@ -18,7 +18,9 @@ dependencies = [
   "tzdata>=2024.1",  # zoneinfo na imagem slim (sem /usr/share/zoneinfo)
   "weasyprint>=63",  # PDF dos contratos (precisa de pango na imagem, ver Dockerfile)
   "nh3>=0.2.18",  # sanitiza o HTML dos templates de contrato
-  "httpx>=0.28",  # webhooks de saída
+  "httpx>=0.28",  # webhooks de saída e API da Meta
+  "cryptography>=43",  # Fernet: tokens de terceiros (Meta) criptografados no banco
+  "pillow>=10.4",  # imagens das publicações/anúncios: valida, converte para JPEG e reduz
 ]
 
 [project.optional-dependencies]

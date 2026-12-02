@@ -143,3 +143,63 @@ export const webhooksApi = {
   deliveries: (id) => api(`/webhooks/${id}/deliveries`),
   retry: (deliveryId) => api(`/webhooks/deliveries/${deliveryId}/retry`, { method: 'POST' }),
 }
+
+// --- Fase 3: formulários, automações, relatórios, auditoria, senha ---
+
+export const formsApi = {
+  ...resource('/forms'),
+}
+
+export const automationsApi = {
+  ...resource('/automations'),
+  triggers: () => api('/automations/triggers'),
+  runs: (params) => api(`/automations/runs${toQuery(params)}`),
+}
+
+export const reportsApi = (params) => api(`/dashboard/reports${toQuery(params)}`)
+
+export const auditApi = (params) => api(`/audit${toQuery(params)}`)
+
+export const changePassword = (body) => api('/auth/password', { method: 'POST', body })
+
+// --- Marketing (Meta) ---
+
+export const marketingApi = {
+  connection: () => api('/marketing/meta/connection'),
+  connect: (body) => api('/marketing/meta/connect', { method: 'POST', body }),
+  options: () => api('/marketing/meta/options'),
+  selectAssets: (body) => api('/marketing/meta/assets', { method: 'PUT', body }),
+  disconnect: () => api('/marketing/meta/connection', { method: 'DELETE' }),
+  sync: (days = 7) => api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST' }),
+  summary: (params) => api(`/marketing/summary${toQuery(params)}`),
+  // Imagens (vão em bytes; o servidor converte para JPEG)
+  upload: (file) =>
+    api('/marketing/media', {
+      method: 'POST',
+      rawBody: file,
+      headers: {
+        'Content-Type': file.type || 'image/jpeg',
+        'X-Filename': encodeURIComponent(file.name || 'imagem.jpg'),
+      },
+    }),
+  // Campanhas
+  campaigns: (params) => api(`/marketing/campaigns${toQuery(params)}`),
+  campaign: (id) => api(`/marketing/campaigns/${id}`),
+  setStatus: (id, status) =>
+    api(`/marketing/campaigns/${id}/status`, { method: 'POST', body: { status } }),
+  setBudget: (adsetId, dailyBudget) =>
+    api(`/marketing/adsets/${adsetId}/budget`, {
+      method: 'PATCH',
+      body: { daily_budget: dailyBudget },
+    }),
+  geo: (q) => api(`/marketing/geo${toQuery({ q })}`),
+  leadForms: () => api('/marketing/lead-forms'),
+  preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),
+  createCampaign: (body) => api('/marketing/campaigns', { method: 'POST', body }),
+  // Publicações
+  posts: (params) => api(`/marketing/posts${toQuery(params)}`),
+  createPost: (body) => api('/marketing/posts', { method: 'POST', body }),
+  updatePost: (id, body) => api(`/marketing/posts/${id}`, { method: 'PATCH', body }),
+  removePost: (id) => api(`/marketing/posts/${id}`, { method: 'DELETE' }),
+  postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
+}

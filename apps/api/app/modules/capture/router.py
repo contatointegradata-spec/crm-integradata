@@ -4,7 +4,6 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -110,49 +109,10 @@ async def receive_lead(
     key_value = request.headers.get("idempotency-key") or payload.get("external_id")
     idem = str(key_value).strip()[:200] if key_value else None
 
-    existing = await service.find_event(db, source.slug, idem)
-    if existing is not None and existing.status != "error":
+    event, replayed = await service.ingest(db, source, payload, idempotency_key=idem, ip=ip)
+    if replayed:
         response.status_code = status.HTTP_200_OK
-        return _result(existing, replayed=True)
-
-    source_id, existing_id = source.id, existing.id if existing else None
-    try:
-        event = await service.process(
-            db, source, payload, idempotency_key=idem, ip=ip, event=existing
-        )
-        await db.commit()
-    except IntegrityError:
-        # Dois envios simultâneos com a mesma chave: o outro venceu, devolve o dele.
-        await db.rollback()
-        winner = await service.find_event(db, slug, idem)
-        if winner is None:
-            raise
-        response.status_code = status.HTTP_200_OK
-        return _result(winner, replayed=True)
-    except Exception as exc:
-        await db.rollback()
-        message = exc.message if isinstance(exc, AppError) else "Erro inesperado ao processar."
-        if not isinstance(exc, AppError):
-            logger.exception("falha na captura", extra={"source": slug})
-        source = await service.get_source(db, source_id)
-        event = await service.record_error(
-            db,
-            source=source,
-            payload=payload,
-            idempotency_key=idem,
-            ip=ip,
-            message=message,
-            event_id=existing_id,
-        )
-        await db.commit()
-        raise AppError(
-            exc.status_code if isinstance(exc, AppError) and exc.status_code < 500 else 422,
-            "capture_failed",
-            message,
-            details={"event_id": str(event.id)},
-        ) from exc
-
-    await kick_if_needed(db)
+        return _result(event, replayed=True)
     return _result(event)
 
 

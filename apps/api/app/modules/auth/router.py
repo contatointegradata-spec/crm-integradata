@@ -1,15 +1,17 @@
 from fastapi import APIRouter, Depends, Request, Response, status
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.db import get_db
+from app.core.db import get_db, utcnow
 from app.core.errors import AppError
 from app.core.rate_limit import SlidingWindowLimiter
+from app.core.security import hash_password, verify_password
 from app.modules.audit.service import record_audit
 from app.modules.auth import service
 from app.modules.auth.deps import get_current_session
 from app.modules.auth.models import UserSession
-from app.modules.auth.schemas import LoginIn, SessionOut, UserOut
+from app.modules.auth.schemas import LoginIn, PasswordChangeIn, SessionOut, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -84,3 +86,31 @@ async def logout(
 @router.get("/me", response_model=SessionOut, summary="Usuário logado")
 async def me(session: UserSession = Depends(get_current_session)) -> SessionOut:
     return SessionOut(user=UserOut.model_validate(session.user), csrf_token=session.csrf_token)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT, summary="Trocar a própria senha")
+async def change_password(
+    data: PasswordChangeIn,
+    request: Request,
+    session: UserSession = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    user = session.user
+    if not verify_password(user.password_hash, data.current_password):
+        raise AppError(400, "invalid_password", "A senha atual não confere.")
+    if data.new_password == data.current_password:
+        raise AppError(400, "same_password", "A nova senha precisa ser diferente da atual.")
+    user.password_hash = hash_password(data.new_password)
+    # Encerra as outras sessões abertas (outro navegador/dispositivo); esta continua.
+    await db.execute(
+        update(UserSession)
+        .where(
+            UserSession.user_id == user.id,
+            UserSession.id != session.id,
+            UserSession.revoked_at.is_(None),
+        )
+        .values(revoked_at=utcnow())
+    )
+    await record_audit(db, action="auth.password_changed", actor=user, ip=_client_ip(request))
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -9,6 +9,7 @@ from app.modules.activities.models import Activity
 from app.modules.api_keys.models import ApiKey
 from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
+from app.modules.automations.models import Automation, AutomationRun
 from app.modules.capture.models import CaptureEvent, CaptureSource
 from app.modules.companies.models import Company
 from app.modules.contacts.models import Contact, ContactEmail, ContactPhone
@@ -22,6 +23,17 @@ from app.modules.contracts.models import (
     Installment,
 )
 from app.modules.custom_fields.models import CustomFieldDefinition
+from app.modules.forms.models import Form
+from app.modules.marketing.models import (
+    MediaAsset,
+    MetaAd,
+    MetaAdSet,
+    MetaCampaign,
+    MetaConnection,
+    MetaInsightDaily,
+    MetaLeadEvent,
+    SocialPost,
+)
 from app.modules.opportunities.models import Opportunity, OpportunityStageHistory
 from app.modules.pipelines.models import Pipeline, Stage
 from app.modules.tags.models import Tag, company_tags, contact_tags
@@ -32,6 +44,8 @@ __all__ = [
     "Activity",
     "ApiKey",
     "AuditLog",
+    "Automation",
+    "AutomationRun",
     "Base",
     "CaptureEvent",
     "CaptureSource",
@@ -46,10 +60,19 @@ __all__ = [
     "ContractTemplate",
     "ContractVersion",
     "CustomFieldDefinition",
+    "Form",
     "Installment",
+    "MediaAsset",
+    "MetaAd",
+    "MetaAdSet",
+    "MetaCampaign",
+    "MetaConnection",
+    "MetaInsightDaily",
+    "MetaLeadEvent",
     "Opportunity",
     "OpportunityStageHistory",
     "Pipeline",
+    "SocialPost",
     "Stage",
     "Tag",
     "Task",

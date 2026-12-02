@@ -17,16 +17,22 @@ from app.core.logging import request_id_var, setup_logging
 from app.core.rate_limit import SlidingWindowLimiter
 from app.modules.activities.router import router as activities_router
 from app.modules.api_keys.router import router as api_keys_router
+from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
+from app.modules.automations.router import router as automations_router
 from app.modules.capture.router import router as capture_router
 from app.modules.companies.router import router as companies_router
 from app.modules.contacts.router import router as contacts_router
 from app.modules.contracts.router import router as contracts_router
 from app.modules.custom_fields.router import router as custom_fields_router
+from app.modules.dashboard.reports import router as reports_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dedupe.router import router as dedupe_router
+from app.modules.forms.router import router as forms_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
+from app.modules.marketing.router import media_router
+from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
 from app.modules.pipelines.router import router as pipelines_router
 from app.modules.search.router import router as search_router
@@ -97,7 +103,10 @@ def create_app() -> FastAPI:
         finally:
             request_id_var.reset(token)
         response.headers["X-Request-ID"] = rid
+        embeddable = "frame-ancestors" in response.headers.get("content-security-policy", "")
         for key, value in SECURITY_HEADERS.items():
+            if key == "X-Frame-Options" and embeddable:
+                continue  # formulários públicos podem ser exibidos em iframe noutros sites
             response.headers.setdefault(key, value)
         if request.url.path not in ("/healthz", "/readyz"):
             logger.info(
@@ -133,9 +142,15 @@ def create_app() -> FastAPI:
         opportunities_router,
         contracts_router,
         dashboard_router,
+        reports_router,
         capture_router,
         api_keys_router,
         webhooks_router,
+        audit_router,
+        forms_router,
+        automations_router,
+        marketing_router,
+        media_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

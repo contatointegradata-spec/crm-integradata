@@ -16,14 +16,22 @@ const PAGES = {
   contracts: () => import('@/pages/ContractsPage.vue'),
   settings: () => import('@/pages/SettingsPage.vue'),
   capture: () => import('@/pages/CapturePage.vue'),
+  automations: () => import('@/pages/AutomationsPage.vue'),
+  reports: () => import('@/pages/ReportsPage.vue'),
+  'marketing-dashboard': () => import('@/pages/marketing/MarketingDashboardPage.vue'),
+  'marketing-campaigns': () => import('@/pages/marketing/CampaignsPage.vue'),
+  'marketing-posts': () => import('@/pages/marketing/PostsPage.vue'),
 }
 
-const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), SETTINGS_ITEM].map((item) => ({
-  path: item.path.slice(1),
-  name: item.name,
-  component: PAGES[item.name] ?? ComingSoonPage,
-  meta: { title: item.label, navItem: item },
-}))
+// Itens com submenu (ex.: Marketing) viram uma rota por filho.
+const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), SETTINGS_ITEM]
+  .flatMap((item) => item.children ?? [item])
+  .map((item) => ({
+    path: item.path.slice(1),
+    name: item.name,
+    component: PAGES[item.name] ?? ComingSoonPage,
+    meta: { title: item.label, navItem: item },
+  }))
 
 const DuplicatesPage = () => import('@/features/dedupe/DuplicatesPage.vue')
 

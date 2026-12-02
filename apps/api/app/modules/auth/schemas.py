@@ -25,3 +25,8 @@ class SessionOut(BaseModel):
     user: UserOut
     # Enviado no header X-CSRF-Token em toda requisição que altera dados.
     csrf_token: str
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)

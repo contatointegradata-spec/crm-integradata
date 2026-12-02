@@ -305,3 +305,76 @@ reenviar pela tela). O segredo fica legível no banco para o admin conseguir con
 (trade-off aceito: quem lê o banco já tem os dados de todo o CRM). Proteção contra SSRF: só
 destinos que resolvem para IP público (`WEBHOOK_ALLOW_PRIVATE_URLS` libera rede interna) e só
 https em produção; redirecionamentos não são seguidos.
+
+## ADR-033 — Formulários embutíveis reaproveitam a captura
+**Data:** 2026-12-02 · **Status:** aceito
+
+Um formulário não tem regras próprias: ele aponta para uma **fonte de captura**, e cada envio passa
+por `capture.service.ingest` (o mesmo caminho do webhook do n8n). Assim deduplicação, oportunidade,
+tarefa, log com "Reprocessar" e webhooks de saída valem igual para todas as origens.
+A página do formulário é HTML autônomo servido pela API (`/api/v1/forms/public/{slug}`), sem
+dependências externas, liberada para iframe com `Content-Security-Policy: frame-ancestors *` (as
+demais rotas continuam com `X-Frame-Options: DENY`). O embed (`embed.js`) só cria o iframe e repassa
+UTMs, página e referrer; a altura se ajusta por `postMessage`. Por ser iframe, o envio é na mesma
+origem da API e não precisa de CORS. Anti-spam: campo isca (`website`), rate limit por IP e
+idempotência por envio (`_id` gerado no navegador).
+
+## ADR-034 — Automações simples rodam no worker, enfileiradas pelo emit_event
+**Data:** 2026-12-02 · **Status:** aceito
+
+Regras "quando → se → então" ficam em `automations` (gatilho, condições em E, ações em ordem).
+`emit_event` (ADR-032) também cria uma `AutomationRun` pendente para cada regra ativa do gatilho,
+na mesma transação; o job `deliver_webhooks` roda primeiro as automações e depois os webhooks.
+Executar fora da requisição mantém a tela rápida e isola falhas (uma ação que falha desfaz as
+anteriores da mesma execução via SAVEPOINT e fica registrada com status "erro").
+Uma ação pode gerar novos eventos (ex.: mover etapa); essas execuções herdam `depth + 1` e param em
+3, para evitar ciclos. Gatilhos de agenda (tarefa atrasada, contrato a vencer em 30 dias) vêm do job
+diário `automation_schedule`, com `dedupe_key` única para não repetir no mesmo dia/contrato.
+Sem canvas de propósito: fluxos com várias etapas continuam no n8n (ação "Chamar webhook").
+
+## ADR-035 — Relatórios calculados em Python sobre consultas simples
+**Data:** 2026-12-02 · **Status:** aceito
+
+O volume do CRM é pequeno (uso interno), então os relatórios agregam em Python a partir de
+consultas diretas, em vez de SQL específico do Postgres. Ganho: o mesmo código roda no SQLite dos
+testes e fica legível para o dono. O funil é **cumulativo**: uma oportunidade ganha (ou numa etapa
+mais adiante) conta como tendo passado pelas etapas abertas anteriores, mesmo que tenha pulado
+alguma no kanban. O tempo por etapa usa `seconds_in_previous` do histórico de etapas.
+O CSV é gerado no navegador (`;` e BOM, para abrir certo no Excel em pt-BR).
+
+## ADR-036 — Meta por System User, sem OAuth público
+**Data:** 2026-12-02 · **Status:** aceito
+
+O CRM é de uma empresa só e gerencia apenas os ativos da própria Integradata. Pela documentação da
+Meta (Marketing API › Authorization), nesse caso o acesso *standard* a `ads_read`/`ads_management`
+basta e não há App Review; para software de servidor a Meta recomenda **System User**. Então: um
+token de System User (sem expiração) + App Secret colados pelo admin, guardados com Fernet
+(`app/core/crypto.py`, `ENCRYPTION_KEY`). Toda chamada leva o token no header `Authorization` (nunca
+na URL, para não vazar em logs) e `appsecret_proof`. Sem multiempresa nem "Login com Facebook" — se
+um dia o CRM atender clientes, aí entra OAuth + App Review (fora do escopo, ver CLAUDE.md).
+
+## ADR-037 — Campanhas criadas sempre pausadas, com desfazer
+**Data:** 2026-12-02 · **Status:** aceito
+
+O assistente cria campanha → conjunto → criativo → anúncio, todos `PAUSED`. Ativar é uma ação
+separada, só de admin, com confirmação e auditoria. Se uma etapa falhar, apagamos (DELETE) o que já
+foi criado, do fim para o começo; o que não der para apagar fica pausado (sem custo). Orçamento só no
+conjunto (sem orçamento de campanha), para o "editar orçamento" ser um campo só.
+
+## ADR-038 — Espelho local da Meta + sincronização horária
+**Data:** 2026-12-02 · **Status:** aceito
+
+Campanhas, conjuntos, anúncios e métricas diárias por campanha ficam copiados no banco
+(`meta_*`). As telas leem do banco (rápidas e sem gastar limite da API); o job `sync_meta` roda a
+cada hora e recalcula os últimos `META_INSIGHTS_DAYS` dias (a Meta ajusta números recentes). O
+painel junta essas métricas com as capturas do CRM (por `utm_id` = id da campanha, `utm_campaign`
+= nome, ou fonte "Meta Lead Ads") para mostrar CPL, CAC e ROAS reais.
+
+## ADR-039 — Imagens servidas pelo próprio CRM e agendamento pelo worker
+**Data:** 2026-12-02 · **Status:** aceito
+
+A API de publicação do Instagram exige uma **URL pública** de imagem **JPEG** e não tem agendamento.
+O CRM converte cada upload para JPEG (Pillow), guarda em `MEDIA_DIR` (volume Docker `media`) e serve
+em `/api/v1/media/{token}.jpg` com token aleatório de 24 bytes. O upload vai como bytes no corpo
+(sem `multipart`, sem dependência nova). O agendamento é do worker (`publish_posts`, todo minuto),
+igual para Facebook e Instagram; falha num canal não desfaz o outro (status "publicada em parte").

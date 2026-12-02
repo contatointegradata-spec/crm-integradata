@@ -33,9 +33,10 @@ export class ApiError extends Error {
 
 /**
  * @param {string} path  caminho relativo a /api/v1, ex.: '/auth/me'
- * @param {{ method?: string, body?: unknown, headers?: Record<string,string>, signal?: AbortSignal }} [options]
+ * `rawBody` envia um arquivo (Blob/File) como está, com o Content-Type informado em `headers`.
+ * @param {{ method?: string, body?: unknown, rawBody?: Blob, headers?: Record<string,string>, signal?: AbortSignal }} [options]
  */
-export async function api(path, { method = 'GET', body, headers = {}, signal } = {}) {
+export async function api(path, { method = 'GET', body, rawBody, headers = {}, signal } = {}) {
   const finalHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) finalHeaders['Content-Type'] = 'application/json'
   if (!SAFE_METHODS.has(method) && csrfToken) finalHeaders['X-CSRF-Token'] = csrfToken
@@ -45,7 +46,7 @@ export async function api(path, { method = 'GET', body, headers = {}, signal } =
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers: finalHeaders,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      body: rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       credentials: 'same-origin',
       signal,
     })

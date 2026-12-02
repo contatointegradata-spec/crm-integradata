@@ -7,8 +7,12 @@ Jobs:
 - `contract_alerts` (todo dia às 07:05, horário de Brasília): tarefas de vencimento e
   reajuste (30/15/7 dias), "em renovação", renovação automática e encerramento.
 
-- `deliver_webhooks` (a cada minuto e logo após cada evento): envia os webhooks de saída
-  pendentes, com retentativas e espera crescente.
+- `deliver_webhooks` (a cada minuto e logo após cada evento): roda as automações pendentes
+  e envia os webhooks de saída pendentes, com retentativas e espera crescente.
+- `automation_schedule` (todo dia às 07:15): gatilhos de agenda das automações
+  (tarefa atrasada, contrato a vencer).
+- `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
+- `publish_posts` (todo minuto): publicações agendadas no Facebook/Instagram.
 
 Próximas fases: busca de leads.
 """
@@ -43,13 +47,66 @@ async def contract_alerts(ctx: dict[str, Any]) -> dict[str, int]:
 
 
 async def deliver_webhooks(ctx: dict[str, Any]) -> dict[str, int]:
+    """Roda as automações pendentes e depois envia os webhooks de saída pendentes.
+
+    As automações vêm primeiro porque uma ação pode gerar eventos (e webhooks) novos.
+    """
+    from app.modules.automations.service import run_pending
     from app.modules.webhooks.service import deliver_pending
 
+    async with get_sessionmaker()() as db:
+        runs = await run_pending(db)
+        await db.commit()
+    if any(runs.values()):
+        logger.info("automações", extra=runs)
     async with get_sessionmaker()() as db:
         result = await deliver_pending(db)
         await db.commit()
     if any(result.values()):
         logger.info("webhooks de saída", extra=result)
+    return {**{f"automation_{k}": v for k, v in runs.items()}, **result}
+
+
+async def automation_schedule(ctx: dict[str, Any]) -> dict[str, int]:
+    """Todo dia: tarefas atrasadas e contratos a vencer disparam as automações."""
+    from app.modules.automations.service import scan_scheduled
+
+    async with get_sessionmaker()() as db:
+        result = await scan_scheduled(db)
+        await db.commit()
+    logger.info("gatilhos de agenda", extra=result)
+    return result
+
+
+async def sync_meta(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada hora: copia campanhas e métricas da Meta (se estiver conectada)."""
+    from app.core.errors import AppError
+    from app.modules.marketing.service import get_connection, sync
+
+    async with get_sessionmaker()() as db:
+        conn = await get_connection(db)
+        if conn is None or not conn.ad_account_id:
+            return {}
+        try:
+            result = await sync(db)
+        except AppError as exc:
+            logger.warning("sincronização da Meta falhou", extra={"error": exc.message})
+            result = {}
+        await db.commit()
+    if result:
+        logger.info("Meta sincronizada", extra=result)
+    return result
+
+
+async def publish_posts(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada minuto: publica no Facebook/Instagram o que foi agendado para agora."""
+    from app.modules.marketing.posts import publish_due
+
+    async with get_sessionmaker()() as db:
+        result = await publish_due(db)
+        await db.commit()
+    if any(result.values()):
+        logger.info("publicações agendadas", extra=result)
     return result
 
 
@@ -59,11 +116,21 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, contract_alerts, deliver_webhooks]
+    functions: ClassVar[list[Any]] = [
+        ping,
+        contract_alerts,
+        deliver_webhooks,
+        automation_schedule,
+        sync_meta,
+        publish_posts,
+    ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
         cron(contract_alerts, hour=10, minute=5, run_at_startup=True),
         cron(deliver_webhooks, second=0),  # todo minuto
+        cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
+        cron(publish_posts, second=30),  # todo minuto (no segundo 30)
+        cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url or "redis://localhost:6379/0")

@@ -156,3 +156,37 @@ Detalhes de uso com o n8n em [integrations.md](integrations.md).
 | `POST` | `/webhooks/{id}/test` | Envia um evento `ping` agora e devolve o resultado |
 | `GET` | `/webhooks/{id}/deliveries` | Últimas entregas (status, tentativas, HTTP, erro) |
 | `POST` | `/webhooks/deliveries/{id}/retry` | Reenvia agora |
+| `GET` | `/forms/public/{slug}` · `/forms/public/{slug}/embed.js` | **Públicos.** Página do formulário (pode ir em iframe) e script de embed |
+| `POST` | `/forms/public/{slug}/submit` | **Público.** Envio (`_id` dá idempotência; campo isca `website`; rate limit por IP) |
+| `GET/POST/PATCH/DELETE` | `/forms[/{id}]` | Formulários (campos, textos, fonte de captura, cor, ativo). Escrita só admin |
+| `GET` | `/automations/triggers` | Gatilhos e campos disponíveis para condições |
+| `GET/POST/PATCH/DELETE` | `/automations[/{id}]` | Automações (`trigger`, `conditions`, `actions`, `is_active`). Escrita só admin |
+| `GET` | `/automations/runs` | Últimas execuções (`automation_id` opcional) |
+| `GET` | `/dashboard/reports` | Relatórios: `date_from`, `date_to`, `pipeline_id` → origem, funil, tempo por etapa, responsáveis |
+| `GET` | `/audit` | Log de auditoria (cursor; `action` por prefixo, `entity_type`, `entity_id`, `actor_id`, `date_from`, `date_to`). Só admin |
+| `POST` | `/auth/password` | Troca a própria senha (`current_password`, `new_password` ≥ 10) e encerra as outras sessões |
+
+### Endpoints (Marketing — Meta)
+
+Guia completo em [meta.md](meta.md). Escrita de campanhas (criar, ativar/pausar, orçamento) e
+conexão: só sessão de **admin**.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/marketing/meta/connection` | Estado da conexão (permissões, conta, Página, Instagram, URL e token do webhook para admin) |
+| `POST` | `/marketing/meta/connect` | `{access_token, app_secret}` do System User → valida e devolve contas e Páginas |
+| `GET` · `PUT` | `/marketing/meta/options` · `/marketing/meta/assets` | Listar · escolher `{ad_account_id, page_id}` (inscreve o webhook `leadgen`) |
+| `DELETE` | `/marketing/meta/connection` | Desconectar (apaga o token) |
+| `POST` | `/marketing/meta/sync?days=7` | Sincronizar agora (campanhas, conjuntos, anúncios, métricas) |
+| `GET` | `/marketing/summary?date_from&date_to` | Painel: métricas da Meta + atribuição pelo CRM (CPL, CAC, ROAS) |
+| `GET/POST` | `/marketing/meta/webhook` | **Público.** Verificação (`hub.challenge`) e eventos `leadgen` (assinatura `X-Hub-Signature-256`) |
+| `GET` | `/marketing/campaigns` · `/marketing/campaigns/{id}` | Lista (com números de N dias) · detalhe com conjuntos e anúncios |
+| `POST` | `/marketing/campaigns` | Assistente: cria campanha+conjunto+criativo+anúncio **pausados** |
+| `POST` | `/marketing/campaigns/preview` | Prévia oficial (feed do Facebook e do Instagram) |
+| `POST` | `/marketing/campaigns/{id}/status` | `{status: ACTIVE|PAUSED}` |
+| `PATCH` | `/marketing/adsets/{id}/budget` | `{daily_budget}` em reais |
+| `GET` | `/marketing/geo?q=` · `/marketing/lead-forms` | Buscar cidades · formulários de Lead Ads da Página |
+| `POST` | `/marketing/media` | Upload de imagem (corpo = bytes, `Content-Type: image/*`, `X-Filename`) → JPEG |
+| `GET` | `/media/{token}.jpg` | **Público.** Imagem para a Meta baixar |
+| `GET/POST/PATCH/DELETE` | `/marketing/posts[/{id}]` | Publicações (`action`: `draft`, `schedule` com `scheduled_at`, `publish`) |
+| `POST` | `/marketing/posts/{id}/metrics` | Atualizar métricas do post (FB e IG) |

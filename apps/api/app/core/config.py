@@ -51,6 +51,19 @@ class Settings(BaseSettings):
     webhook_timeout_seconds: int = 10
     webhook_allow_private_urls: bool = False
 
+    # Chave Fernet para criptografar tokens de terceiros (Meta). Vazia: derivada da SECRET_KEY.
+    encryption_key: str = ""
+
+    # Meta (Marketing API, Páginas, Instagram). A versão fica fixa e é trocada de propósito.
+    meta_graph_version: str = "v27.0"
+    meta_graph_url: str = "https://graph.facebook.com"
+    # Quantos dias de métricas a sincronização recalcula (a Meta ajusta os números por dias).
+    meta_insights_days: int = 7
+
+    # Pasta das imagens enviadas pelo CRM (publicações e anúncios). No Docker: volume "media".
+    media_dir: str = "./data/media"
+    media_max_mb: int = 8
+
     # Fuso usado para "hoje", "atrasado" etc. (o servidor roda em UTC).
     app_timezone: str = "America/Sao_Paulo"
 

@@ -98,6 +98,33 @@ O corpo vai como JSON compacto **com as chaves em ordem alfabética**, então
 `'sha256=' + resultado` com o header (o fluxo "06 - Eventos do CRM" já faz isso). Se o destino não responder 2xx, o CRM tenta de novo após 1 min, 5 min,
 15 min, 1 h e 4 h; o histórico e o "Reenviar agora" ficam na mesma tela.
 
+## Formulários embutíveis
+
+**Captura → Formulários → Novo formulário.** Escolha a fonte de captura (as regras do lead são as
+dela), os campos (Nome sempre; pelo menos WhatsApp ou E-mail), textos e cor. Em **Código** você
+copia o embed:
+
+```html
+<div data-crm-form="contato"></div>
+<script src="https://crm.integradata.app.br/api/v1/forms/public/contato/embed.js" async></script>
+```
+
+Funciona em qualquer site (WordPress, landing pages, Linktree via link direto). O script cria um
+iframe que ajusta a altura sozinho e envia junto `utm_*`, a página e o referrer. Depois do envio,
+a página dispara o evento `crm-form:submitted` em `window` (útil para o Pixel/GA do site):
+
+```js
+window.addEventListener('crm-form:submitted', (e) => fbq('track', 'Lead'))
+```
+
+## Automações
+
+Menu **Automações**: "quando acontecer X, se Y, faça Z". Gatilhos: lead capturado, contato criado,
+oportunidade criada, oportunidade mudou de etapa, tarefa atrasada e contrato a vencer (30 dias).
+Ações: criar tarefa (com `{{contact.name}}`, `{{title}}`, `{{stage.name}}`... no título), adicionar
+tag, mover etapa, definir responsável e chamar webhook (POST JSON para o n8n). As execuções rodam no
+worker em segundos e aparecem em "Últimas execuções".
+
 ## API REST com API Key
 
 **Configurações → API Keys** cria chaves `crm_...` (leitura e escrita, ou só leitura). No n8n,

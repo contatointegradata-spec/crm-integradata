@@ -25,6 +25,7 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
+import FormsSection from '@/features/capture/FormsSection.vue'
 import SourceFormDialog from '@/features/capture/SourceFormDialog.vue'
 import { captureApi } from '@/lib/crm'
 import { errorMessage, formatDateTime, timeAgo } from '@/lib/format'
@@ -238,6 +239,8 @@ const rows = computed(() => events.data.value?.items ?? [])
         </li>
       </ul>
     </section>
+
+    <FormsSection :sources="sources.data.value ?? []" />
 
     <!-- Log de capturas -->
     <section aria-labelledby="log-title">

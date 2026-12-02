@@ -378,3 +378,64 @@ O CRM converte cada upload para JPEG (Pillow), guarda em `MEDIA_DIR` (volume Doc
 em `/api/v1/media/{token}.jpg` com token aleatório de 24 bytes. O upload vai como bytes no corpo
 (sem `multipart`, sem dependência nova). O agendamento é do worker (`publish_posts`, todo minuto),
 igual para Facebook e Instagram; falha num canal não desfaz o outro (status "publicada em parte").
+
+## ADR-040 — MCP sem estado, autenticado por API Key, sem ações destrutivas
+**Data:** 2026-12-02 · **Status:** aceito
+
+O servidor MCP usa o SDK oficial `mcp` 2.x (`MCPServer`) montado no próprio FastAPI em `/mcp`,
+transporte streamable HTTP **sem estado** (`stateless_http`, respostas JSON): cada requisição é
+independente, o que funciona atrás do Caddy e com vários workers. Um wrapper ASGI (`app/mcp/asgi.py`)
+valida a API Key (`Authorization: Bearer crm_...`), aplica rate limit por chave e guarda quem chama
+numa `ContextVar`; as tools abrem a sessão do banco pela mesma `get_db` das rotas (os testes a
+substituem). As tools chamam os services do CRM (mesmas validações da tela), escrita exige escopo
+`write` e é auditada como `mcp.<tool>`. Por segurança não há tool de excluir, e campanhas da Meta só
+podem ser **pausadas** e com `confirm=true` — nunca ativadas (isso gasta dinheiro). Erros do CRM
+viram `ToolError` com a mensagem em português, para o modelo entender e corrigir.
+
+## ADR-041 — Busca de leads: Claude (SDK oficial) + Google Places, importação pela captura
+**Data:** 2026-12-02 · **Status:** aceito
+
+A interpretação do pedido e a qualificação usam o SDK oficial `anthropic` (2.x) com **saídas
+estruturadas** (`beta.messages.parse` com modelos Pydantic), modelo `claude-opus-5-5` e
+`fallbacks: "default"`. Esforço: `low` para interpretar e `medium` para qualificar. A descoberta usa
+a Places API (New) com *field mask* mínimo e cache de 30 dias por consulta, para não pagar duas vezes.
+Os filtros (sem site, telefone, Instagram, avaliações) rodam no CRM, de forma determinística. A IA só
+dá nota e sugere a mensagem. Importar passa por `capture.ingest` (fonte "busca-ia"), então dedup,
+tarefa de primeiro contato, automações e webhooks funcionam como em qualquer lead. Orçamento mensal
+configurável bloqueia novas buscas ao estourar. Testes simulam Claude (`httpx2.MockTransport`, o
+transporte do SDK 2.x) e Google (`httpx.MockTransport`), sem nenhuma chamada real.
+
+## ADR-042 — Leads no CRM: o CRM decide o follow-up, o n8n escreve e envia
+**Data:** 2026-12-02 · **Status:** aceito
+
+A planilha "Integradata - CRM" (abas Leads e Serviços) deixa de ser usada pelos fluxos do n8n. O
+funil do WhatsApp vira etapas do pipeline "Prospecção (outbound)" (nova etapa **Qualificado**,
+migração 0008) e o n8n chama `/conversations/inbound|outbound|qualify` e `/services`. O follow-up e
+o remarketing ficam no CRM como **cadências** (`modules/followups`): passos com espera + objetivo,
+horário comercial, limite diário (`FOLLOWUP_DAILY_LIMIT`, protege o número do WhatsApp) e parada
+automática quando o lead responde, chega em "Reunião agendada", é ganho/perdido ou pede opt-out.
+O job `followups_due` emite o evento `followup.due` (webhook assinado com HMAC); o fluxo 07 do n8n
+escreve a mensagem com IA, envia pela Evolution e confirma em `/followups/{id}/sent` (ou `/failed`).
+Sem confirmação em 2 h o CRM reenvia o evento (até 3 vezes). Assim o envio continua no n8n, onde
+já estão a Evolution e o agente, e as regras (quando e para quem) ficam num lugar só, testado.
+
+## ADR-043 — Migração da planilha pelo n8n, idempotente
+**Data:** 2026-12-02 · **Status:** aceito
+
+O servidor do CRM não recebe acesso ao Google Sheets: um fluxo de uso único ("99 - Migrar planilha →
+CRM") lê as abas com a credencial que o n8n já tem e envia para `POST /imports/leads-sheet` e
+`POST /services/bulk`. A importação acha o contato pelo telefone (com ou sem o 9), só move a
+oportunidade para a frente e grava uma nota "Importado da planilha (linha N)"; rodar de novo pula as
+linhas já importadas. Leads migrados **não** entram em cadência, para não disparar mensagens em massa.
+
+## ADR-044 — Google Agenda por OAuth no CRM (não mais nos nós do n8n)
+**Data:** 2026-12-02 · **Status:** aceito
+
+A agenda é conectada uma vez no CRM (OAuth2 "Aplicativo da Web", escopos `calendar.events` e
+`calendar.readonly`, `access_type=offline`), com o refresh token criptografado (Fernet). O `state`
+do OAuth é assinado com a `SECRET_KEY` e expira em 10 minutos. Chamamos a Calendar API v3 por HTTP
+(`httpx`), sem o SDK do Google: são só três operações (FreeBusy, inserir evento com
+`conferenceDataVersion=1` para criar o Meet, listar eventos do dia) e assim os testes simulam tudo
+com `httpx.MockTransport`. O agente do n8n só vê `/calendar/availability` e `/calendar/meetings`,
+que também cuidam do CRM (tarefa, etapa "Reunião agendada", fim do follow-up), então os nós de
+Google Calendar e a credencial Google do n8n deixam de ser necessários para o atendimento.

@@ -1,7 +1,7 @@
 <script setup>
 import { vAutoAnimate } from '@formkit/auto-animate/vue'
 import { useQuery } from '@tanstack/vue-query'
-import { CalendarCheck, Circle, CircleCheck, ListPlus, UserPlus } from 'lucide-vue-next'
+import { CalendarCheck, Circle, CircleCheck, ListPlus, UserPlus, Video } from 'lucide-vue-next'
 import { computed } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -10,7 +10,7 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import UserAvatar from '@/components/ui/UserAvatar.vue'
 import TaskList from '@/features/tasks/TaskList.vue'
-import { dashboardApi, todayApi } from '@/lib/crm'
+import { dashboardApi, googleApi, todayApi } from '@/lib/crm'
 import { CONTACT_STATUS, formatBRL, timeAgo } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
@@ -23,6 +23,19 @@ const { data: today, isPending } = useQuery({
   queryFn: todayApi,
   refetchInterval: 5 * 60_000, // vira o dia / chegam tarefas novas
 })
+
+// Google Agenda (só aparece se a conta estiver conectada em Configurações > Integrações)
+const google = useQuery({ queryKey: ['google', 'status'], queryFn: googleApi.status })
+const events = useQuery({
+  queryKey: ['google', 'today'],
+  queryFn: googleApi.today,
+  enabled: computed(() => !!google.data.value?.connected),
+  refetchInterval: 5 * 60_000,
+})
+const eventTime = (e) =>
+  e.all_day
+    ? 'Dia todo'
+    : new Date(e.start).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
 const { data: dash, isPending: dashPending } = useQuery({
   queryKey: ['dashboard'],
@@ -171,6 +184,51 @@ const roadmap = [
       </section>
 
       <div class="space-y-6">
+        <section v-if="google.data.value?.connected" class="card" aria-labelledby="gcal-title">
+          <header class="flex items-center justify-between border-b border-border px-5 py-4">
+            <h2 id="gcal-title" class="text-[15px]">Google Agenda</h2>
+            <a
+              href="https://calendar.google.com"
+              target="_blank"
+              rel="noopener"
+              class="text-xs text-muted hover:text-brand"
+              >Abrir agenda</a
+            >
+          </header>
+          <ul class="p-2">
+            <li
+              v-for="e in events.data.value ?? []"
+              :key="e.id"
+              class="flex items-center gap-3 rounded-md px-3 py-2"
+            >
+              <span class="w-14 shrink-0 text-xs tabular-nums text-muted">{{ eventTime(e) }}</span>
+              <a
+                :href="e.html_link"
+                target="_blank"
+                rel="noopener"
+                class="min-w-0 flex-1 truncate text-sm hover:underline"
+                >{{ e.summary }}</a
+              >
+              <a
+                v-if="e.meet_link"
+                :href="e.meet_link"
+                target="_blank"
+                rel="noopener"
+                class="rounded-md p-1 text-muted hover:bg-surface-muted hover:text-fg"
+                :aria-label="`Entrar no Meet: ${e.summary}`"
+              >
+                <Video class="size-4" aria-hidden="true" />
+              </a>
+            </li>
+            <li
+              v-if="events.isSuccess.value && !events.data.value.length"
+              class="px-3 py-6 text-center text-sm text-muted"
+            >
+              Nenhum compromisso hoje.
+            </li>
+          </ul>
+        </section>
+
         <section class="card" aria-labelledby="recent-title">
           <header class="flex items-center justify-between border-b border-border px-5 py-4">
             <h2 id="recent-title" class="text-[15px]">Contatos recentes</h2>

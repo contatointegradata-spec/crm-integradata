@@ -6,10 +6,13 @@ Rodar localmente:  uvicorn app.main:app --reload
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.routing import Route
 
 from app.core.config import get_settings
 from app.core.errors import register_error_handlers
@@ -21,16 +24,21 @@ from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.automations.router import router as automations_router
 from app.modules.capture.router import router as capture_router
+from app.modules.catalog.router import router as catalog_router
 from app.modules.companies.router import router as companies_router
 from app.modules.contacts.router import router as contacts_router
 from app.modules.contracts.router import router as contracts_router
+from app.modules.conversations.router import router as conversations_router
 from app.modules.custom_fields.router import router as custom_fields_router
 from app.modules.dashboard.reports import router as reports_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dedupe.router import router as dedupe_router
+from app.modules.followups.router import router as followups_router
 from app.modules.forms.router import router as forms_router
+from app.modules.google.router import router as google_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
+from app.modules.leads.router import router as leads_router
 from app.modules.marketing.router import media_router
 from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
@@ -67,7 +75,18 @@ def create_app() -> FastAPI:
     if settings.sentry_dsn:
         _init_sentry(settings.sentry_dsn, settings.app_env)
 
+    # Servidor MCP (Fase 4): um por app; o gerenciador de sessões roda junto com a API.
+    from app.mcp.server import build as build_mcp
+
+    mcp_server, _, mcp_app = build_mcp()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with mcp_server.session_manager.run():
+            yield
+
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         version="0.4.0",
         description="API interna do CRM Integradata.",
@@ -151,9 +170,27 @@ def create_app() -> FastAPI:
         automations_router,
         marketing_router,
         media_router,
+        leads_router,
+        catalog_router,
+        conversations_router,
+        followups_router,
+        google_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)
+    app.state.mcp_server = mcp_server
+
+    class McpNoSlash:
+        """Clientes MCP usam "/mcp" (sem barra): encaminha como "/mcp/" em vez de redirecionar.
+        É uma classe (não função) para o Starlette tratá-la como app ASGI."""
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            await mcp_app({**scope, "root_path": "/mcp", "path": "/mcp/"}, receive, send)
+
+    app.router.routes.append(
+        Route("/mcp", endpoint=McpNoSlash(), methods=["GET", "POST", "DELETE"])
+    )
+    app.mount("/mcp", mcp_app)
 
     return app
 

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import ServicesSettings from '@/features/catalog/ServicesSettings.vue'
 import CustomFieldsSettings from '@/features/custom-fields/CustomFieldsSettings.vue'
 import TemplatesSettings from '@/features/contracts/TemplatesSettings.vue'
 import ApiKeysSettings from '@/features/integrations/ApiKeysSettings.vue'
@@ -23,6 +24,7 @@ const SECTIONS = [
   { key: 'campos', label: 'Campos personalizados' },
   { key: 'perfil', label: 'Perfil' },
   { key: 'pipelines', label: 'Pipelines e etapas' },
+  { key: 'servicos', label: 'Serviços' },
   { key: 'contratos', label: 'Templates de contrato' },
   { key: 'api', label: 'API Keys' },
   { key: 'webhooks', label: 'Webhooks de saída' },
@@ -71,6 +73,7 @@ const current = computed(
         <TagsSettings v-if="current.key === 'tags'" />
         <CustomFieldsSettings v-else-if="current.key === 'campos'" />
         <PipelinesSettings v-else-if="current.key === 'pipelines'" />
+        <ServicesSettings v-else-if="current.key === 'servicos'" />
         <TemplatesSettings v-else-if="current.key === 'contratos'" />
         <ApiKeysSettings v-else-if="current.key === 'api'" />
         <WebhooksSettings v-else-if="current.key === 'webhooks'" />

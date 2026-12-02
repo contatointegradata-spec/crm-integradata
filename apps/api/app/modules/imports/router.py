@@ -7,9 +7,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_db
 from app.modules.audit.service import record_audit
-from app.modules.auth.deps import get_current_user
+from app.modules.auth.deps import get_current_user, require_admin
 from app.modules.auth.models import User
 from app.modules.contacts.schemas import ContactStatus
+from app.modules.conversations import sheet
+from app.modules.conversations.sheet import SheetIn, SheetOut
 from app.modules.imports import service
 
 router = APIRouter(prefix="/imports", tags=["imports"])
@@ -38,6 +40,28 @@ class ImportOut(BaseModel):
     skipped: int
     errors: list[RowErrorOut]
     dry_run: bool
+
+
+@router.post(
+    "/leads-sheet", response_model=SheetOut, summary="Migrar a aba Leads da planilha do n8n"
+)
+async def import_leads_sheet(
+    data: SheetIn, db: AsyncSession = Depends(get_db), user: User = Depends(require_admin)
+) -> SheetOut:
+    # Declarada antes de "/{entity}" para não cair na rota genérica.
+    out = await sheet.import_rows(db, data, user)
+    if data.dry_run:
+        await db.rollback()
+        return out
+    await record_audit(
+        db,
+        action="import.leads_sheet",
+        actor=user,
+        entity_type="contact",
+        changes=sheet.summary_changes(out),
+    )
+    await db.commit()
+    return out
 
 
 @router.post("/{entity}", response_model=ImportOut, summary="Importar linhas de CSV")

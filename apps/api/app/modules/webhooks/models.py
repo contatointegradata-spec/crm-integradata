@@ -10,9 +10,11 @@ from app.core.db import Base, JSONType, TimestampMixin, UUIDPkMixin
 # Eventos que o CRM envia. "ping" é só o "Enviar teste" da tela.
 WEBHOOK_EVENTS = (
     "lead.captured",
+    "lead.qualified",
     "contact.created",
     "opportunity.created",
     "opportunity.stage_changed",
+    "followup.due",  # o CRM pede ao n8n que escreva e envie um follow-up (fluxo 07)
 )
 DELIVERY_STATUSES = ("pending", "success", "failed")
 

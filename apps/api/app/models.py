@@ -11,6 +11,7 @@ from app.modules.audit.models import AuditLog
 from app.modules.auth.models import User, UserSession
 from app.modules.automations.models import Automation, AutomationRun
 from app.modules.capture.models import CaptureEvent, CaptureSource
+from app.modules.catalog.models import Service
 from app.modules.companies.models import Company
 from app.modules.contacts.models import Contact, ContactEmail, ContactPhone
 from app.modules.contracts.models import (
@@ -23,7 +24,10 @@ from app.modules.contracts.models import (
     Installment,
 )
 from app.modules.custom_fields.models import CustomFieldDefinition
+from app.modules.followups.models import Cadence, FollowupMessage, FollowupRun
 from app.modules.forms.models import Form
+from app.modules.google.models import GoogleConnection
+from app.modules.leads.models import LeadPlaceCache, LeadResult, LeadSearch
 from app.modules.marketing.models import (
     MediaAsset,
     MetaAd,
@@ -47,6 +51,7 @@ __all__ = [
     "Automation",
     "AutomationRun",
     "Base",
+    "Cadence",
     "CaptureEvent",
     "CaptureSource",
     "Company",
@@ -60,8 +65,14 @@ __all__ = [
     "ContractTemplate",
     "ContractVersion",
     "CustomFieldDefinition",
+    "FollowupMessage",
+    "FollowupRun",
     "Form",
+    "GoogleConnection",
     "Installment",
+    "LeadPlaceCache",
+    "LeadResult",
+    "LeadSearch",
     "MediaAsset",
     "MetaAd",
     "MetaAdSet",
@@ -72,6 +83,7 @@ __all__ = [
     "Opportunity",
     "OpportunityStageHistory",
     "Pipeline",
+    "Service",
     "SocialPost",
     "Stage",
     "Tag",

@@ -569,3 +569,30 @@ async def ingest(
 
     await kick_if_needed(db)
     return event, False
+
+
+async def ensure_source(
+    db: AsyncSession,
+    slug: str,
+    name: str,
+    *,
+    tag_names: list[str] | None = None,
+    create_opportunity: bool = True,
+    create_task: bool = True,
+) -> CaptureSource:
+    """Fonte de captura usada internamente (WhatsApp, planilha, busca IA...). Criada na 1ª vez;
+    depois as regras podem ser ajustadas na tela Captura."""
+    source = await db.scalar(select(CaptureSource).where(CaptureSource.slug == slug))
+    if source is None:
+        source, _ = await create_source(
+            db,
+            SourceIn(
+                name=name,
+                slug=slug,
+                tag_names=tag_names or [],
+                create_opportunity=create_opportunity,
+                create_task=create_task,
+            ),
+        )
+        await db.flush()
+    return source

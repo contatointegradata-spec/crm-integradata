@@ -15,6 +15,8 @@ DEFAULT_PIPELINES: list[tuple[str, list[tuple[str, str, int, str]]]] = [
         [
             ("Novo lead", "info", 10, "open"),
             ("Primeiro contato", "neutral", 20, "open"),
+            # Conversou no WhatsApp e demonstrou interesse real (ver modules/conversations).
+            ("Qualificado", "info", 30, "open"),
             ("Reunião agendada", "brand", 40, "open"),
             ("Proposta enviada", "warning", 60, "open"),
             ("Negociação", "warning", 80, "open"),

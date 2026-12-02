@@ -12,6 +12,7 @@ Jobs:
 - `automation_schedule` (todo dia às 07:15): gatilhos de agenda das automações
   (tarefa atrasada, contrato a vencer).
 - `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
+- `publish_posts` (todo minuto): publicações agendadas no Facebook/Instagram.
 
 Próximas fases: busca de leads.
 """
@@ -97,6 +98,18 @@ async def sync_meta(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
+async def publish_posts(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada minuto: publica no Facebook/Instagram o que foi agendado para agora."""
+    from app.modules.marketing.posts import publish_due
+
+    async with get_sessionmaker()() as db:
+        result = await publish_due(db)
+        await db.commit()
+    if any(result.values()):
+        logger.info("publicações agendadas", extra=result)
+    return result
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     setup_logging(get_settings().log_level)
     logger.info("worker iniciado")
@@ -109,12 +122,14 @@ class WorkerSettings:
         deliver_webhooks,
         automation_schedule,
         sync_meta,
+        publish_posts,
     ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
         cron(contract_alerts, hour=10, minute=5, run_at_startup=True),
         cron(deliver_webhooks, second=0),  # todo minuto
         cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
+        cron(publish_posts, second=30),  # todo minuto (no segundo 30)
         cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
     ]
     on_startup = startup

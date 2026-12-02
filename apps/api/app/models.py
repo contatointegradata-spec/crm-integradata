@@ -25,12 +25,14 @@ from app.modules.contracts.models import (
 from app.modules.custom_fields.models import CustomFieldDefinition
 from app.modules.forms.models import Form
 from app.modules.marketing.models import (
+    MediaAsset,
     MetaAd,
     MetaAdSet,
     MetaCampaign,
     MetaConnection,
     MetaInsightDaily,
     MetaLeadEvent,
+    SocialPost,
 )
 from app.modules.opportunities.models import Opportunity, OpportunityStageHistory
 from app.modules.pipelines.models import Pipeline, Stage
@@ -60,6 +62,7 @@ __all__ = [
     "CustomFieldDefinition",
     "Form",
     "Installment",
+    "MediaAsset",
     "MetaAd",
     "MetaAdSet",
     "MetaCampaign",
@@ -69,6 +72,7 @@ __all__ = [
     "Opportunity",
     "OpportunityStageHistory",
     "Pipeline",
+    "SocialPost",
     "Stage",
     "Tag",
     "Task",

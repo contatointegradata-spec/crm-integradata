@@ -10,6 +10,9 @@ x-api-common: &api-common
   image: integradata-crm/api:${IMAGE_TAG:-local}
   restart: unless-stopped
   env_file: .env
+  # Imagens enviadas pelo CRM (publicações e anúncios). API e worker usam o mesmo volume.
+  volumes:
+    - media:/data/media
   depends_on:
     postgres:
       condition: service_healthy
@@ -21,6 +24,7 @@ x-api-env: &api-env
   # Se a senha do Postgres tiver caracteres especiais (@ : / %), codifique-a para URL.
   DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-crm}:${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-crm}
   REDIS_URL: redis://redis:6379/0
+  MEDIA_DIR: /data/media
 
 services:
   postgres:
@@ -94,6 +98,7 @@ services:
       - web
 
 volumes:
+  media:
   pgdata:
   redisdata:
   caddy_data:

@@ -144,3 +144,51 @@ class MetaLeadEvent(UUIDPkMixin, TimestampMixin, Base):
     capture_event_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("capture_events.id", ondelete="SET NULL")
     )
+
+
+class MediaAsset(UUIDPkMixin, TimestampMixin, Base):
+    """Imagem enviada pelo CRM (sempre convertida para JPEG, que é o que o Instagram aceita).
+
+    Fica em `MEDIA_DIR` e é servida por uma URL pública com token aleatório
+    (`/api/v1/media/{token}.jpg`): a Meta baixa a imagem dessa URL ao publicar.
+    """
+
+    __tablename__ = "media_assets"
+
+    token: Mapped[str] = mapped_column(String(64), unique=True)
+    filename: Mapped[str] = mapped_column(String(200))  # nome original (só para exibir)
+    width: Mapped[int] = mapped_column(Integer)
+    height: Mapped[int] = mapped_column(Integer)
+    size_bytes: Mapped[int] = mapped_column(Integer)
+    # Hash da imagem na conta de anúncios (adimages), quando já foi usada num anúncio.
+    ad_image_hash: Mapped[str | None] = mapped_column(String(64))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+POST_STATUSES = ("draft", "scheduled", "publishing", "published", "partial", "error")
+
+
+class SocialPost(UUIDPkMixin, TimestampMixin, Base):
+    """Publicação orgânica para a Página do Facebook e/ou o Instagram (agora ou agendada)."""
+
+    __tablename__ = "social_posts"
+
+    caption: Mapped[str] = mapped_column(Text, default="")
+    # Ordem das imagens (1 = foto; 2 a 10 = carrossel). IDs de MediaAsset.
+    media_ids: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    channels: Mapped[list[str]] = mapped_column(JSONType, default=list)  # facebook, instagram
+    status: Mapped[str] = mapped_column(String(20), default="draft", index=True)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    fb_post_id: Mapped[str | None] = mapped_column(String(80))
+    ig_media_id: Mapped[str | None] = mapped_column(String(40))
+    permalinks: Mapped[dict[str, str]] = mapped_column(JSONType, default=dict)
+    # Erro por canal, ex.: {"instagram": "A imagem precisa ser JPEG"}
+    errors: Mapped[dict[str, str]] = mapped_column(JSONType, default=dict)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    metrics_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
+    )

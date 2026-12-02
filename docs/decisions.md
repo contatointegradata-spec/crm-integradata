@@ -378,3 +378,16 @@ O CRM converte cada upload para JPEG (Pillow), guarda em `MEDIA_DIR` (volume Doc
 em `/api/v1/media/{token}.jpg` com token aleatório de 24 bytes. O upload vai como bytes no corpo
 (sem `multipart`, sem dependência nova). O agendamento é do worker (`publish_posts`, todo minuto),
 igual para Facebook e Instagram; falha num canal não desfaz o outro (status "publicada em parte").
+
+## ADR-040 — MCP sem estado, autenticado por API Key, sem ações destrutivas
+**Data:** 2026-12-02 · **Status:** aceito
+
+O servidor MCP usa o SDK oficial `mcp` 2.x (`MCPServer`) montado no próprio FastAPI em `/mcp`,
+transporte streamable HTTP **sem estado** (`stateless_http`, respostas JSON): cada requisição é
+independente, o que funciona atrás do Caddy e com vários workers. Um wrapper ASGI (`app/mcp/asgi.py`)
+valida a API Key (`Authorization: Bearer crm_...`), aplica rate limit por chave e guarda quem chama
+numa `ContextVar`; as tools abrem a sessão do banco pela mesma `get_db` das rotas (os testes a
+substituem). As tools chamam os services do CRM (mesmas validações da tela), escrita exige escopo
+`write` e é auditada como `mcp.<tool>`. Por segurança não há tool de excluir, e campanhas da Meta só
+podem ser **pausadas** e com `confirm=true` — nunca ativadas (isso gasta dinheiro). Erros do CRM
+viram `ToolError` com a mensagem em português, para o modelo entender e corrigir.

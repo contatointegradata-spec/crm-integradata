@@ -21,6 +21,7 @@ dependencies = [
   "httpx>=0.28",  # webhooks de saída e API da Meta
   "cryptography>=43",  # Fernet: tokens de terceiros (Meta) criptografados no banco
   "pillow>=10.4",  # imagens das publicações/anúncios: valida, converte para JPEG e reduz
+  "mcp>=2.3,<3",  # servidor MCP em /mcp (SDK oficial; a v2 renomeou FastMCP para MCPServer)
 ]
 
 [project.optional-dependencies]

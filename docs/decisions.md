@@ -404,3 +404,26 @@ dá nota e sugere a mensagem. Importar passa por `capture.ingest` (fonte "busca-
 tarefa de primeiro contato, automações e webhooks funcionam como em qualquer lead. Orçamento mensal
 configurável bloqueia novas buscas ao estourar. Testes simulam Claude (`httpx2.MockTransport`, o
 transporte do SDK 2.x) e Google (`httpx.MockTransport`), sem nenhuma chamada real.
+
+## ADR-042 — Leads no CRM: o CRM decide o follow-up, o n8n escreve e envia
+**Data:** 2026-12-02 · **Status:** aceito
+
+A planilha "Integradata - CRM" (abas Leads e Serviços) deixa de ser usada pelos fluxos do n8n. O
+funil do WhatsApp vira etapas do pipeline "Prospecção (outbound)" (nova etapa **Qualificado**,
+migração 0008) e o n8n chama `/conversations/inbound|outbound|qualify` e `/services`. O follow-up e
+o remarketing ficam no CRM como **cadências** (`modules/followups`): passos com espera + objetivo,
+horário comercial, limite diário (`FOLLOWUP_DAILY_LIMIT`, protege o número do WhatsApp) e parada
+automática quando o lead responde, chega em "Reunião agendada", é ganho/perdido ou pede opt-out.
+O job `followups_due` emite o evento `followup.due` (webhook assinado com HMAC); o fluxo 07 do n8n
+escreve a mensagem com IA, envia pela Evolution e confirma em `/followups/{id}/sent` (ou `/failed`).
+Sem confirmação em 2 h o CRM reenvia o evento (até 3 vezes). Assim o envio continua no n8n, onde
+já estão a Evolution e o agente, e as regras (quando e para quem) ficam num lugar só, testado.
+
+## ADR-043 — Migração da planilha pelo n8n, idempotente
+**Data:** 2026-12-02 · **Status:** aceito
+
+O servidor do CRM não recebe acesso ao Google Sheets: um fluxo de uso único ("99 - Migrar planilha →
+CRM") lê as abas com a credencial que o n8n já tem e envia para `POST /imports/leads-sheet` e
+`POST /services/bulk`. A importação acha o contato pelo telefone (com ou sem o 9), só move a
+oportunidade para a frente e grava uma nota "Importado da planilha (linha N)"; rodar de novo pula as
+linhas já importadas. Leads migrados **não** entram em cadência, para não disparar mensagens em massa.

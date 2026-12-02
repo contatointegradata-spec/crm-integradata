@@ -214,3 +214,20 @@ export const leadsApi = {
   updateResult: (id, status) => api(`/leads/results/${id}`, { method: 'PATCH', body: { status } }),
   import: (body) => api('/leads/import', { method: 'POST', body }),
 }
+
+// Gestão de leads no CRM (substitui as planilhas do n8n)
+export const servicesApi = {
+  ...resource('/services'),
+  bulk: (items) => api('/services/bulk', { method: 'POST', body: { items } }),
+}
+export const followupsApi = {
+  cadences: () => api('/followups/cadences'),
+  createCadence: (body) => api('/followups/cadences', { method: 'POST', body }),
+  updateCadence: (id, body) => api(`/followups/cadences/${id}`, { method: 'PUT', body }),
+  removeCadence: (id) => api(`/followups/cadences/${id}`, { method: 'DELETE' }),
+  stats: () => api('/followups/stats'),
+  runs: (params) => api(`/followups/runs${toQuery(params)}`),
+  start: (body) => api('/followups/runs', { method: 'POST', body }),
+  stop: (id) => api(`/followups/${id}/stop`, { method: 'POST' }),
+  messages: (id) => api(`/followups/${id}/messages`),
+}

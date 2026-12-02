@@ -243,8 +243,20 @@ async def authenticate_source(db: AsyncSession, slug: str, token: str | None) ->
     source = (
         await db.execute(select(CaptureSource).where(CaptureSource.slug == slug))
     ).scalar_one_or_none()
+    # Além do token da fonte, aceita uma API Key com escopo "write" (Authorization: Bearer crm_...):
+    # assim os fluxos do n8n usam uma credencial só para captura e para o resto da API.
+    by_api_key = False
+    if source is not None and token and token.startswith("crm_"):
+        from app.modules.api_keys import service as api_keys_service
+
+        found = await api_keys_service.authenticate(db, token)
+        by_api_key = found is not None and "write" in found[0].scopes
     # Mesma resposta para fonte inexistente e token errado: não revela quais fontes existem.
-    if source is None or not token or not tokens_match(hash_token(token), source.token_hash):
+    if (
+        source is None
+        or not token
+        or not (by_api_key or tokens_match(hash_token(token), source.token_hash))
+    ):
         raise AppError(401, "invalid_capture_token", "Fonte ou token de captura inválido.")
     if not source.is_active:
         raise AppError(403, "source_inactive", "Esta fonte de captura está desativada.")

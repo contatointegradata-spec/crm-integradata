@@ -22,11 +22,13 @@ class FakeGoogle:
         self.busy: list[dict[str, str]] = []
         self.events: list[dict[str, Any]] = []
         self.revoked = False
+        self.token_forms: list[dict[str, str]] = []
 
     def handler(self, req: httpx.Request) -> httpx.Response:
         url = str(req.url)
         if url == client.TOKEN_URL:
             form = dict(x.split("=", 1) for x in req.content.decode().split("&"))
+            self.token_forms.append(form)
             body: dict[str, Any] = {"access_token": "at-1", "expires_in": 3600}
             if form["grant_type"] == "authorization_code":
                 body |= {"refresh_token": "rt-1", "scope": " ".join(client.SCOPES)}
@@ -94,7 +96,7 @@ async def test_oauth_connect_status_and_disconnect(
     st = (await logged_client.get("/api/v1/google/status")).json()
     assert st["connected"] is True and st["email"] == "agenda@exemplo.com"
     conn = (await db.execute(select(GoogleConnection))).scalar_one()
-    assert "rt-1" not in conn.refresh_token_enc  # criptografado
+    assert "rt-1" not in (conn.refresh_token_enc or "")  # criptografado
 
     bad = await logged_client.get(
         "/api/v1/google/oauth/callback", params={"state": "x.y.z", "code": "c"}
@@ -174,3 +176,62 @@ async def test_meeting_creates_event_task_and_stops_followup(
 
     today = await logged_client.get("/api/v1/calendar/today")
     assert today.status_code == 200
+
+
+async def test_client_saved_in_crm_without_env(
+    logged_client: AsyncClient,
+    db: AsyncSession,
+    google: FakeGoogle,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    s = get_settings()
+    monkeypatch.setattr(s, "google_oauth_client_id", "")
+    monkeypatch.setattr(s, "google_oauth_client_secret", "")
+    st = (await logged_client.get("/api/v1/google/status")).json()
+    assert st["configured"] is False and st["client_source"] is None
+    assert (await logged_client.post("/api/v1/google/oauth/start")).status_code == 409
+
+    bad = await logged_client.put(
+        "/api/v1/google/client", json={"client_id": "x" * 30, "client_secret": "segredo-123"}
+    )
+    assert bad.status_code == 422
+    client_id = "123-abc.apps.googleusercontent.com"
+    res = await logged_client.put(
+        "/api/v1/google/client",
+        json={"client_id": f" {client_id} ", "client_secret": "GOCSPX-segredo-da-tela"},
+    )
+    assert res.status_code == 200, res.text
+    assert res.json()["configured"] is True and res.json()["client_source"] == "crm"
+    assert res.json()["connected"] is False
+    row = (await db.execute(select(GoogleConnection))).scalar_one()
+    assert row.client_id == client_id
+    assert "GOCSPX" not in (row.client_secret_enc or "")  # criptografado
+
+    start = await logged_client.post("/api/v1/google/oauth/start")
+    assert httpx.URL(start.json()["url"]).params["client_id"] == client_id
+    await _connect(logged_client)
+    assert google.token_forms[-1]["client_secret"] == "GOCSPX-segredo-da-tela"
+    assert (await logged_client.get("/api/v1/google/status")).json()["connected"] is True
+
+    # Desconectar mantém o cliente salvo (reconectar é um clique).
+    assert (await logged_client.delete("/api/v1/google/connection")).status_code == 204
+    st = (await logged_client.get("/api/v1/google/status")).json()
+    assert st["connected"] is False and st["client_source"] == "crm"
+
+
+async def test_member_cannot_save_client(client: AsyncClient, db: AsyncSession) -> None:
+    from app.modules.auth import service as auth_service
+
+    await auth_service.create_user(
+        db, email="membro@exemplo.com", name="Membro", password="senha-do-membro-1", role="member"
+    )
+    await db.commit()
+    res = await client.post(
+        "/api/v1/auth/login", json={"email": "membro@exemplo.com", "password": "senha-do-membro-1"}
+    )
+    client.headers["X-CSRF-Token"] = res.json()["csrf_token"]
+    res = await client.put(
+        "/api/v1/google/client",
+        json={"client_id": "1-a.apps.googleusercontent.com", "client_secret": "segredo-123"},
+    )
+    assert res.status_code == 403

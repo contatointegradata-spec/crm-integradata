@@ -36,14 +36,13 @@ def redirect_uri() -> str:
     return get_settings().public_url.rstrip("/") + "/api/v1/google/oauth/callback"
 
 
-def configured() -> bool:
-    s = get_settings()
-    return bool(s.google_oauth_client_id and s.google_oauth_client_secret)
+# (client_id, client_secret) do cliente OAuth: salvo no CRM ou vindo do .env (ver service).
+Creds = tuple[str, str]
 
 
-def authorize_url(state: str) -> str:
+def authorize_url(state: str, creds: Creds) -> str:
     params = {
-        "client_id": get_settings().google_oauth_client_id,
+        "client_id": creds[0],
         "redirect_uri": redirect_uri(),
         "response_type": "code",
         "scope": " ".join(SCOPES),
@@ -79,15 +78,14 @@ def _raise(res: httpx.Response) -> None:
     )
 
 
-async def exchange_code(code: str) -> dict[str, Any]:
-    s = get_settings()
+async def exchange_code(code: str, creds: Creds) -> dict[str, Any]:
     async with _client() as c:
         res = await c.post(
             TOKEN_URL,
             data={
                 "code": code,
-                "client_id": s.google_oauth_client_id,
-                "client_secret": s.google_oauth_client_secret,
+                "client_id": creds[0],
+                "client_secret": creds[1],
                 "redirect_uri": redirect_uri(),
                 "grant_type": "authorization_code",
             },
@@ -103,17 +101,16 @@ async def userinfo(access_token: str) -> dict[str, Any]:
     return dict(res.json())
 
 
-async def access_token(refresh_token: str) -> str:
+async def access_token(refresh_token: str, creds: Creds) -> str:
     cached = _access.get(refresh_token)
     if cached and cached[1] > time.time() + 60:
         return cached[0]
-    s = get_settings()
     async with _client() as c:
         res = await c.post(
             TOKEN_URL,
             data={
-                "client_id": s.google_oauth_client_id,
-                "client_secret": s.google_oauth_client_secret,
+                "client_id": creds[0],
+                "client_secret": creds[1],
                 "refresh_token": refresh_token,
                 "grant_type": "refresh_token",
             },
@@ -133,13 +130,14 @@ async def revoke(refresh_token: str) -> None:
 
 async def calendar(
     refresh_token: str,
+    creds: Creds,
     method: str,
     path: str,
     *,
     params: dict[str, Any] | None = None,
     json: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    token = await access_token(refresh_token)
+    token = await access_token(refresh_token, creds)
     async with _client() as c:
         res = await c.request(
             method,

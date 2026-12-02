@@ -439,3 +439,13 @@ do OAuth é assinado com a `SECRET_KEY` e expira em 10 minutos. Chamamos a Calen
 com `httpx.MockTransport`. O agente do n8n só vê `/calendar/availability` e `/calendar/meetings`,
 que também cuidam do CRM (tarefa, etapa "Reunião agendada", fim do follow-up), então os nós de
 Google Calendar e a credencial Google do n8n deixam de ser necessários para o atendimento.
+
+## ADR-046 — Cliente OAuth do Google cadastrado pela tela
+**Data:** 2026-12-02 · **Status:** aceito
+
+Para conectar o Google com um botão, como a Meta, sem editar o servidor, o Client ID e o Client
+Secret podem ser salvos em Configurações › Integrações. Eles ficam na própria `google_connections`
+(segredo criptografado com Fernet) e têm prioridade sobre `GOOGLE_OAUTH_*` do `.env`, que continua
+como alternativa. Desconectar apaga só o token da conta e mantém o cliente, para reconectar com um
+clique. Trocar o Client ID invalida o token anterior. Só um administrador logado (sessão, não
+API Key) salva o cliente ou inicia a conexão.

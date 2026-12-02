@@ -233,6 +233,7 @@ export const followupsApi = {
 }
 export const googleApi = {
   status: () => api('/google/status'),
+  saveClient: (body) => api('/google/client', { method: 'PUT', body }),
   start: () => api('/google/oauth/start', { method: 'POST' }),
   disconnect: () => api('/google/connection', { method: 'DELETE' }),
   today: () => api('/calendar/today'),

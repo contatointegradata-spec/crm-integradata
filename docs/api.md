@@ -165,3 +165,28 @@ Detalhes de uso com o n8n em [integrations.md](integrations.md).
 | `GET` | `/dashboard/reports` | Relatórios: `date_from`, `date_to`, `pipeline_id` → origem, funil, tempo por etapa, responsáveis |
 | `GET` | `/audit` | Log de auditoria (cursor; `action` por prefixo, `entity_type`, `entity_id`, `actor_id`, `date_from`, `date_to`). Só admin |
 | `POST` | `/auth/password` | Troca a própria senha (`current_password`, `new_password` ≥ 10) e encerra as outras sessões |
+
+### Endpoints (Marketing — Meta)
+
+Guia completo em [meta.md](meta.md). Escrita de campanhas (criar, ativar/pausar, orçamento) e
+conexão: só sessão de **admin**.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/marketing/meta/connection` | Estado da conexão (permissões, conta, Página, Instagram, URL e token do webhook para admin) |
+| `POST` | `/marketing/meta/connect` | `{access_token, app_secret}` do System User → valida e devolve contas e Páginas |
+| `GET` · `PUT` | `/marketing/meta/options` · `/marketing/meta/assets` | Listar · escolher `{ad_account_id, page_id}` (inscreve o webhook `leadgen`) |
+| `DELETE` | `/marketing/meta/connection` | Desconectar (apaga o token) |
+| `POST` | `/marketing/meta/sync?days=7` | Sincronizar agora (campanhas, conjuntos, anúncios, métricas) |
+| `GET` | `/marketing/summary?date_from&date_to` | Painel: métricas da Meta + atribuição pelo CRM (CPL, CAC, ROAS) |
+| `GET/POST` | `/marketing/meta/webhook` | **Público.** Verificação (`hub.challenge`) e eventos `leadgen` (assinatura `X-Hub-Signature-256`) |
+| `GET` | `/marketing/campaigns` · `/marketing/campaigns/{id}` | Lista (com números de N dias) · detalhe com conjuntos e anúncios |
+| `POST` | `/marketing/campaigns` | Assistente: cria campanha+conjunto+criativo+anúncio **pausados** |
+| `POST` | `/marketing/campaigns/preview` | Prévia oficial (feed do Facebook e do Instagram) |
+| `POST` | `/marketing/campaigns/{id}/status` | `{status: ACTIVE|PAUSED}` |
+| `PATCH` | `/marketing/adsets/{id}/budget` | `{daily_budget}` em reais |
+| `GET` | `/marketing/geo?q=` · `/marketing/lead-forms` | Buscar cidades · formulários de Lead Ads da Página |
+| `POST` | `/marketing/media` | Upload de imagem (corpo = bytes, `Content-Type: image/*`, `X-Filename`) → JPEG |
+| `GET` | `/media/{token}.jpg` | **Público.** Imagem para a Meta baixar |
+| `GET/POST/PATCH/DELETE` | `/marketing/posts[/{id}]` | Publicações (`action`: `draft`, `schedule` com `scheduled_at`, `publish`) |
+| `POST` | `/marketing/posts/{id}/metrics` | Atualizar métricas do post (FB e IG) |

@@ -172,4 +172,34 @@ export const marketingApi = {
   disconnect: () => api('/marketing/meta/connection', { method: 'DELETE' }),
   sync: (days = 7) => api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST' }),
   summary: (params) => api(`/marketing/summary${toQuery(params)}`),
+  // Imagens (vão em bytes; o servidor converte para JPEG)
+  upload: (file) =>
+    api('/marketing/media', {
+      method: 'POST',
+      rawBody: file,
+      headers: {
+        'Content-Type': file.type || 'image/jpeg',
+        'X-Filename': encodeURIComponent(file.name || 'imagem.jpg'),
+      },
+    }),
+  // Campanhas
+  campaigns: (params) => api(`/marketing/campaigns${toQuery(params)}`),
+  campaign: (id) => api(`/marketing/campaigns/${id}`),
+  setStatus: (id, status) =>
+    api(`/marketing/campaigns/${id}/status`, { method: 'POST', body: { status } }),
+  setBudget: (adsetId, dailyBudget) =>
+    api(`/marketing/adsets/${adsetId}/budget`, {
+      method: 'PATCH',
+      body: { daily_budget: dailyBudget },
+    }),
+  geo: (q) => api(`/marketing/geo${toQuery({ q })}`),
+  leadForms: () => api('/marketing/lead-forms'),
+  preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),
+  createCampaign: (body) => api('/marketing/campaigns', { method: 'POST', body }),
+  // Publicações
+  posts: (params) => api(`/marketing/posts${toQuery(params)}`),
+  createPost: (body) => api('/marketing/posts', { method: 'POST', body }),
+  updatePost: (id, body) => api(`/marketing/posts/${id}`, { method: 'PATCH', body }),
+  removePost: (id) => api(`/marketing/posts/${id}`, { method: 'DELETE' }),
+  postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
 }

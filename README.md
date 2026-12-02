@@ -3,7 +3,7 @@
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
 contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
 
-> **Status:** Fase 3 concluída (captura, formulários, automações, relatórios, auditoria). Em andamento: módulo Marketing (Meta).
+> **Status:** Fase 3 concluída (captura, formulários, automações, relatórios, auditoria) e módulo **Marketing** (Meta: dashboard, campanhas, publicações, Lead Ads). Próxima: Fase 4 ([análise](docs/phase-4.md)).
 > Ver [roadmap](#roadmap) e [integrações](docs/integrations.md).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
@@ -195,7 +195,7 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 - [x] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
 - [x] **Fase 3 — Captura e Integrações:** webhooks de captura (log, reprocessar, idempotência), API Keys,
   webhooks de saída (HMAC + retentativas), n8n, formulários embutíveis, automações, relatórios, auditoria
-- [ ] **Marketing (Meta):** dashboard de anúncios, campanhas, publicações e Lead Ads
+- [x] **Marketing (Meta):** dashboard com ROAS real, campanhas (assistente, pausar/ativar, orçamento), publicações FB/IG agendadas e Lead Ads ([guia](docs/meta.md))
 - [ ] **Fase 4 — MCP e Busca de leads com IA**
 - [ ] **Fase 5 — Endurecimento e deploy**
 

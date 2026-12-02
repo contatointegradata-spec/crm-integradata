@@ -28,6 +28,8 @@ O CRM é o único lugar dos leads. Os fluxos do n8n conversam com ele pela API
 | 07 Follow-up | `POST /api/v1/followups/{id}/sent` `{text}` / `/failed` `{error}` | Confirma o envio (agenda o próximo passo) ou registra a falha. |
 | 99 Migração | `POST /api/v1/imports/leads-sheet`, `POST /api/v1/services/bulk` | Migração única da planilha (chave de um **administrador**). |
 
+A captura (`/capture/webhook/{slug}`) também aceita esta API Key, então os fluxos usam uma credencial só.
+
 O telefone pode vir em qualquer formato (`5534991234567`, `(34) 99123-4567`, com ou sem o 9).
 
 ## Follow-up e remarketing

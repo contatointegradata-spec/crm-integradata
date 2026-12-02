@@ -449,3 +449,12 @@ Secret podem ser salvos em Configurações › Integrações. Eles ficam na pró
 como alternativa. Desconectar apaga só o token da conta e mantém o cliente, para reconectar com um
 clique. Trocar o Client ID invalida o token anterior. Só um administrador logado (sessão, não
 API Key) salva o cliente ou inicia a conexão.
+
+## ADR-047 — Captura aceita API Key com escopo write
+**Data:** 2026-12-02 · **Status:** aceito
+
+`POST /capture/webhook/{slug}` continua aceitando o token da fonte (`cap_…`) e passa a aceitar também
+uma API Key com escopo `write` (`Authorization: Bearer crm_…`). Assim os fluxos do n8n usam uma única
+credencial (Bearer) para a captura e para o resto da API (`/conversations`, `/services`, `/calendar`,
+`/followups`). A fonte continua sendo escolhida pelo `slug` e precisa existir e estar ativa. Chave
+inválida, revogada ou só de leitura recebe a mesma resposta 401 de um token errado.

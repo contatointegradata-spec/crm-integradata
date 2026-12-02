@@ -232,3 +232,27 @@ async def test_capture_emits_events_for_webhooks(logged_client: AsyncClient, sou
     assert data["source"]["slug"] == "site"
     assert data["contact"]["whatsapp"] == "+5534991503110"
     assert data["business_type"] == "Outro"
+
+
+async def test_capture_accepts_write_api_key(logged_client: AsyncClient, source: dict) -> None:
+    write = (
+        await logged_client.post(
+            "/api/v1/api-keys", json={"name": "n8n", "scopes": ["read", "write"]}
+        )
+    ).json()["key"]
+    read_only = (
+        await logged_client.post("/api/v1/api-keys", json={"name": "leitura", "scopes": ["read"]})
+    ).json()["key"]
+    url = "/api/v1/capture/webhook/site"
+    ok = await logged_client.post(url, json=SITE_LEAD, headers={"Authorization": f"Bearer {write}"})
+    assert ok.status_code == 201, ok.text
+    denied = await logged_client.post(
+        url, json=SITE_LEAD, headers={"Authorization": f"Bearer {read_only}"}
+    )
+    assert denied.status_code == 401
+    unknown = await logged_client.post(
+        "/api/v1/capture/webhook/nao-existe",
+        json=SITE_LEAD,
+        headers={"Authorization": f"Bearer {write}"},
+    )
+    assert unknown.status_code == 401

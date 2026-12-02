@@ -73,7 +73,8 @@ def _client_ip(request: Request) -> str | None:
     status_code=201,
     summary="Receber um lead (n8n, site, formulários)",
     description=(
-        "Autenticação: header `X-Capture-Token: <token da fonte>` (ou `Authorization: Bearer`). "
+        "Autenticação: header `X-Capture-Token: <token da fonte>` (ou `Authorization: Bearer`), "
+        "ou uma API Key com escopo write (`Authorization: Bearer crm_...`). "
         "Idempotência: header `Idempotency-Key` ou campo `external_id`. "
         "Campos: `name`/`nome`, `email`, `phone`/`whatsapp`/`telefone`, `company`/`empresa`, "
         "`business_type`, `message`/`mensagem`, `utm_*`, `page`, `referrer`."

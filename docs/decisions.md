@@ -439,3 +439,11 @@ do OAuth é assinado com a `SECRET_KEY` e expira em 10 minutos. Chamamos a Calen
 com `httpx.MockTransport`. O agente do n8n só vê `/calendar/availability` e `/calendar/meetings`,
 que também cuidam do CRM (tarefa, etapa "Reunião agendada", fim do follow-up), então os nós de
 Google Calendar e a credencial Google do n8n deixam de ser necessários para o atendimento.
+
+## ADR-045 — Cache do Docker no CI não pode derrubar o build
+**Data:** 2026-12-02 · **Status:** aceito
+
+O GitHub passou a negar a gravação no cache do Actions em alguns runs ("cache write denied: token has
+no writable scopes"), o que derrubava o job de imagens mesmo com o build correto. Os passos
+`docker/build-push-action` (CI e Deploy) usam `cache-to: ...,ignore-error=true`: se a gravação for
+negada, o build segue sem cache. A leitura (`cache-from`) continua igual.

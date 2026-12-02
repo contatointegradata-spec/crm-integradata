@@ -50,7 +50,7 @@ jobs:
           load: true
           tags: integradata-crm/api:${{ env.TAG }}
           cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+          cache-to: type=gha,mode=max,scope=api,ignore-error=true
 
       - name: Build Web
         uses: docker/build-push-action@v6
@@ -60,7 +60,7 @@ jobs:
           load: true
           tags: integradata-crm/web:${{ env.TAG }}
           cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
+          cache-to: type=gha,mode=max,scope=web,ignore-error=true
 
       - name: Empacotar imagens e arquivos de infra
         run: |

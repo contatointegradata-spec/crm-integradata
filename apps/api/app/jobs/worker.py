@@ -11,6 +11,7 @@ Jobs:
   e envia os webhooks de saída pendentes, com retentativas e espera crescente.
 - `automation_schedule` (todo dia às 07:15): gatilhos de agenda das automações
   (tarefa atrasada, contrato a vencer).
+- `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
 
 Próximas fases: busca de leads.
 """
@@ -76,18 +77,45 @@ async def automation_schedule(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
+async def sync_meta(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada hora: copia campanhas e métricas da Meta (se estiver conectada)."""
+    from app.core.errors import AppError
+    from app.modules.marketing.service import get_connection, sync
+
+    async with get_sessionmaker()() as db:
+        conn = await get_connection(db)
+        if conn is None or not conn.ad_account_id:
+            return {}
+        try:
+            result = await sync(db)
+        except AppError as exc:
+            logger.warning("sincronização da Meta falhou", extra={"error": exc.message})
+            result = {}
+        await db.commit()
+    if result:
+        logger.info("Meta sincronizada", extra=result)
+    return result
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     setup_logging(get_settings().log_level)
     logger.info("worker iniciado")
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [ping, contract_alerts, deliver_webhooks, automation_schedule]
+    functions: ClassVar[list[Any]] = [
+        ping,
+        contract_alerts,
+        deliver_webhooks,
+        automation_schedule,
+        sync_meta,
+    ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
         cron(contract_alerts, hour=10, minute=5, run_at_startup=True),
         cron(deliver_webhooks, second=0),  # todo minuto
         cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
+        cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url or "redis://localhost:6379/0")

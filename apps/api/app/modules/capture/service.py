@@ -57,7 +57,8 @@ FIELD_ALIASES: dict[str, tuple[str, ...]] = {
     "city": ("city", "cidade"),
     "state": ("state", "uf", "estado"),
 }
-TRACKING_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content")
+# utm_id: id da campanha (a Meta preenche com {{campaign.id}}); liga o lead à campanha.
+TRACKING_KEYS = ("utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id")
 PAGE_KEYS = ("page", "pagina", "url", "page_url")
 REFERRER_KEYS = ("referrer", "referer")
 

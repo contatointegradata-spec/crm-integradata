@@ -1,5 +1,9 @@
 import {
   Building2,
+  CalendarDays,
+  LayoutDashboard,
+  Megaphone,
+  Target,
   ChartColumn,
   FileSignature,
   Inbox,
@@ -99,6 +103,41 @@ export const NAV_ITEMS = [
     description: 'Leads do site e do n8n entram sozinhos: contato, oportunidade e tarefa.',
   },
   {
+    // Grupo com submenu: o item pai só abre/fecha; as páginas são os `children`.
+    name: 'marketing',
+    path: '/marketing',
+    label: 'Marketing',
+    icon: Megaphone,
+    hotkey: 'm',
+    phase: 3,
+    description: 'Anúncios e publicações da Meta (Facebook e Instagram) com o resultado no CRM.',
+    children: [
+      {
+        name: 'marketing-dashboard',
+        path: '/marketing',
+        exact: true,
+        label: 'Dashboard',
+        icon: LayoutDashboard,
+      },
+      {
+        name: 'marketing-campaigns',
+        path: '/marketing/campanhas',
+        label: 'Campanhas',
+        icon: Target,
+        phase: 3,
+        description: 'Criar, pausar e acompanhar campanhas sem abrir o Gerenciador de Anúncios.',
+      },
+      {
+        name: 'marketing-posts',
+        path: '/marketing/publicacoes',
+        label: 'Publicações',
+        icon: CalendarDays,
+        phase: 3,
+        description: 'Publicar e agendar no Facebook e no Instagram, com as métricas de cada post.',
+      },
+    ],
+  },
+  {
     name: 'automations',
     path: '/automacoes',
     label: 'Automações',
@@ -143,4 +182,20 @@ export const SETTINGS_ITEM = {
   planned: ['API Keys com escopos', 'Webhooks de saída com HMAC', 'Log de auditoria'],
 }
 
+/** Itens com atalho "G + tecla" (menu principal + Configurações). */
 export const ALL_NAV_ITEMS = [...NAV_ITEMS, SETTINGS_ITEM]
+
+/**
+ * Todas as páginas navegáveis (inclui os submenus), para a paleta Ctrl+K e as rotas.
+ * Submenus ganham o rótulo do grupo: "Marketing: Campanhas".
+ */
+export const NAV_PAGES = ALL_NAV_ITEMS.flatMap((item) =>
+  item.children
+    ? item.children.map((child) => ({
+        ...child,
+        group: item,
+        label: `${item.label}: ${child.label}`,
+        hotkey: child.path === item.path ? item.hotkey : undefined,
+      }))
+    : [item],
+)

@@ -31,6 +31,7 @@ from app.modules.dedupe.router import router as dedupe_router
 from app.modules.forms.router import router as forms_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
+from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
 from app.modules.pipelines.router import router as pipelines_router
 from app.modules.search.router import router as search_router
@@ -147,6 +148,7 @@ def create_app() -> FastAPI:
         audit_router,
         forms_router,
         automations_router,
+        marketing_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

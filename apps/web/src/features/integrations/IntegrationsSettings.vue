@@ -8,10 +8,12 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import StatusBadge from '@/components/ui/StatusBadge.vue'
-import { captureApi, webhooksApi } from '@/lib/crm'
+import MetaSettings from '@/features/marketing/MetaSettings.vue'
+import { captureApi, marketingApi, webhooksApi } from '@/lib/crm'
 
 const sources = useQuery({ queryKey: ['capture', 'sources'], queryFn: captureApi.sources })
 const hooks = useQuery({ queryKey: ['webhooks'], queryFn: webhooksApi.list })
+const meta = useQuery({ queryKey: ['marketing', 'connection'], queryFn: marketingApi.connection })
 
 const n8n = computed(() => {
   const s = sources.data.value?.filter((x) => x.is_active).length ?? 0
@@ -37,10 +39,20 @@ const cards = computed(() => [
     key: 'meta',
     name: 'Meta (Facebook e Instagram)',
     description: 'Campanhas, métricas, publicações e Lead Ads direto no CRM (menu Marketing).',
-    status: 'Em andamento',
-    tone: 'warning',
-    detail: 'Conexão por System User do Business Manager.',
-    links: [],
+    status: meta.data.value?.connected
+      ? meta.data.value.status === 'connected'
+        ? 'Conectada'
+        : 'Com erro'
+      : 'Não conectada',
+    tone: meta.data.value?.connected
+      ? meta.data.value.status === 'connected'
+        ? 'success'
+        : 'danger'
+      : 'neutral',
+    detail: meta.data.value?.ad_account_name
+      ? `${meta.data.value.ad_account_name} · ${meta.data.value.page_name ?? 'sem Página'}`
+      : 'Conexão por System User do Business Manager (configure abaixo).',
+    links: [{ label: 'Abrir Marketing', to: { name: 'marketing-dashboard' } }],
   },
   {
     key: 'whatsapp',
@@ -84,4 +96,9 @@ const cards = computed(() => [
       </div>
     </li>
   </ul>
+
+  <section aria-labelledby="meta-title" class="mt-8">
+    <h3 id="meta-title" class="mb-3 text-[15px] font-normal">Meta (Facebook e Instagram)</h3>
+    <MetaSettings />
+  </section>
 </template>

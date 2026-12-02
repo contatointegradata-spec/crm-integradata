@@ -1,0 +1,146 @@
+"""Marketing (Meta): conexão, espelho local das campanhas e métricas diárias.
+
+O CRM guarda uma cópia (espelho) do que existe na Meta. A tela lê do banco (rápido e sem
+gastar limite da API); o worker sincroniza a cada hora e o botão "Sincronizar agora" força.
+IDs da Meta são strings numéricas grandes: ficam em `external_id` (texto).
+"""
+
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db import Base, JSONType, TimestampMixin, UUIDPkMixin
+from app.modules.opportunities.models import Money
+
+
+class MetaConnection(UUIDPkMixin, TimestampMixin, Base):
+    """Conexão única com a Meta (CRM de uma empresa só: uma linha)."""
+
+    __tablename__ = "meta_connections"
+
+    # Token do System User e App Secret, criptografados (app/core/crypto.py).
+    access_token_enc: Mapped[str] = mapped_column(Text)
+    app_secret_enc: Mapped[str | None] = mapped_column(Text)
+    # Token que a Meta envia na verificação do webhook (Lead Ads). Gerado pelo CRM.
+    verify_token: Mapped[str] = mapped_column(String(64))
+    meta_user_id: Mapped[str | None] = mapped_column(String(40))
+    meta_user_name: Mapped[str | None] = mapped_column(String(200))
+    permissions: Mapped[list[str]] = mapped_column(JSONType, default=list)
+
+    ad_account_id: Mapped[str | None] = mapped_column(String(40))  # "act_123..."
+    ad_account_name: Mapped[str | None] = mapped_column(String(200))
+    currency: Mapped[str | None] = mapped_column(String(3))
+    timezone_name: Mapped[str | None] = mapped_column(String(60))
+    page_id: Mapped[str | None] = mapped_column(String(40))
+    page_name: Mapped[str | None] = mapped_column(String(200))
+    page_token_enc: Mapped[str | None] = mapped_column(Text)
+    ig_user_id: Mapped[str | None] = mapped_column(String(40))
+    ig_username: Mapped[str | None] = mapped_column(String(100))
+    leadgen_subscribed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    status: Mapped[str] = mapped_column(String(20), default="connected")  # connected | error
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetaCampaign(UUIDPkMixin, TimestampMixin, Base):
+    __tablename__ = "meta_campaigns"
+
+    external_id: Mapped[str] = mapped_column(String(40), unique=True)
+    ad_account_id: Mapped[str] = mapped_column(String(40), index=True)
+    name: Mapped[str] = mapped_column(String(400))
+    objective: Mapped[str | None] = mapped_column(String(40))
+    status: Mapped[str | None] = mapped_column(String(20))  # ACTIVE | PAUSED | ARCHIVED...
+    effective_status: Mapped[str | None] = mapped_column(String(40))
+    daily_budget: Mapped[Decimal | None] = mapped_column(Money)
+    lifetime_budget: Mapped[Decimal | None] = mapped_column(Money)
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stop_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Criada pelo CRM (assistente) ou importada da Meta.
+    created_in_crm: Mapped[bool] = mapped_column(Boolean, default=False)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetaAdSet(UUIDPkMixin, TimestampMixin, Base):
+    __tablename__ = "meta_adsets"
+
+    external_id: Mapped[str] = mapped_column(String(40), unique=True)
+    campaign_external_id: Mapped[str] = mapped_column(String(40), index=True)
+    name: Mapped[str] = mapped_column(String(400))
+    status: Mapped[str | None] = mapped_column(String(20))
+    effective_status: Mapped[str | None] = mapped_column(String(40))
+    daily_budget: Mapped[Decimal | None] = mapped_column(Money)
+    lifetime_budget: Mapped[Decimal | None] = mapped_column(Money)
+    optimization_goal: Mapped[str | None] = mapped_column(String(60))
+    targeting: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    start_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    end_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetaAd(UUIDPkMixin, TimestampMixin, Base):
+    __tablename__ = "meta_ads"
+
+    external_id: Mapped[str] = mapped_column(String(40), unique=True)
+    adset_external_id: Mapped[str] = mapped_column(String(40), index=True)
+    campaign_external_id: Mapped[str] = mapped_column(String(40), index=True)
+    name: Mapped[str] = mapped_column(String(400))
+    status: Mapped[str | None] = mapped_column(String(20))
+    effective_status: Mapped[str | None] = mapped_column(String(40))
+    creative_id: Mapped[str | None] = mapped_column(String(40))
+    thumbnail_url: Mapped[str | None] = mapped_column(Text)
+    raw: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetaInsightDaily(UUIDPkMixin, TimestampMixin, Base):
+    """Métricas de um dia de uma campanha (nível campanha). Base do dashboard."""
+
+    __tablename__ = "meta_insights_daily"
+    __table_args__ = (UniqueConstraint("day", "campaign_external_id"),)
+
+    day: Mapped[date] = mapped_column(Date, index=True)
+    campaign_external_id: Mapped[str] = mapped_column(String(40), index=True)
+    spend: Mapped[Decimal] = mapped_column(Money, default=Decimal(0))
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    reach: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    link_clicks: Mapped[int] = mapped_column(Integer, default=0)
+    leads: Mapped[int] = mapped_column(Integer, default=0)
+    messages: Mapped[int] = mapped_column(Integer, default=0)
+    frequency: Mapped[float | None] = mapped_column(Float)
+    actions: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+
+
+class MetaLeadEvent(UUIDPkMixin, TimestampMixin, Base):
+    """Lead recebido pelo webhook do Lead Ads (dedup do `leadgen_id`; a Meta retenta 36 h)."""
+
+    __tablename__ = "meta_lead_events"
+
+    leadgen_id: Mapped[str] = mapped_column(String(40), unique=True)
+    form_id: Mapped[str | None] = mapped_column(String(40))
+    ad_id: Mapped[str | None] = mapped_column(String(40))
+    campaign_external_id: Mapped[str | None] = mapped_column(String(40), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | done | error
+    error: Mapped[str | None] = mapped_column(Text)
+    capture_event_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("capture_events.id", ondelete="SET NULL")
+    )

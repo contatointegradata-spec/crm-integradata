@@ -29,7 +29,7 @@ import KbdKey from '@/components/ui/KbdKey.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { filterCommands, groupCommands } from '@/lib/commands'
 import { searchApi } from '@/lib/crm'
-import { ALL_NAV_ITEMS } from '@/lib/navigation'
+import { NAV_PAGES } from '@/lib/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { useUiStore } from '@/stores/ui'
 
@@ -44,12 +44,12 @@ const list = ref(null)
 let previousFocus = null
 
 const commands = computed(() => [
-  ...ALL_NAV_ITEMS.map((item) => ({
+  ...NAV_PAGES.map((item) => ({
     id: `nav:${item.name}`,
     group: 'Navegar',
     label: item.label,
     icon: item.icon,
-    hint: ['G', item.hotkey.toUpperCase()],
+    hint: item.hotkey ? ['G', item.hotkey.toUpperCase()] : undefined,
     keywords: ['ir para', 'abrir'],
     run: () => router.push(item.path),
   })),

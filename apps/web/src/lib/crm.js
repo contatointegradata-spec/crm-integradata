@@ -161,3 +161,15 @@ export const reportsApi = (params) => api(`/dashboard/reports${toQuery(params)}`
 export const auditApi = (params) => api(`/audit${toQuery(params)}`)
 
 export const changePassword = (body) => api('/auth/password', { method: 'POST', body })
+
+// --- Marketing (Meta) ---
+
+export const marketingApi = {
+  connection: () => api('/marketing/meta/connection'),
+  connect: (body) => api('/marketing/meta/connect', { method: 'POST', body }),
+  options: () => api('/marketing/meta/options'),
+  selectAssets: (body) => api('/marketing/meta/assets', { method: 'PUT', body }),
+  disconnect: () => api('/marketing/meta/connection', { method: 'DELETE' }),
+  sync: (days = 7) => api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST' }),
+  summary: (params) => api(`/marketing/summary${toQuery(params)}`),
+}

@@ -154,11 +154,6 @@ export const NAV_ITEMS = [
     hotkey: 'l',
     phase: 4,
     description: 'Peça em linguagem natural e receba uma lista de leads qualificados.',
-    planned: [
-      'Interpretação do pedido por IA',
-      'Descoberta via Google Places',
-      'Filtros (ex.: sem site) e pontuação',
-    ],
   },
   {
     name: 'reports',

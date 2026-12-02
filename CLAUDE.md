@@ -62,5 +62,7 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 - [x] Marketing (Meta) — `modules/marketing` (client em `meta/client.py`, token Fernet em
   `core/crypto.py`), menu com submenu (Dashboard, Campanhas, Publicações), Lead Ads → captura,
   jobs `sync_meta` (hora) e `publish_posts` (minuto). Guia: `docs/meta.md`
-- Fase 4 analisada em `docs/phase-4.md` (aguarda "segue")
-- [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy
+- [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`) e busca de
+  leads por IA (`modules/leads`: Claude via SDK `anthropic` 2.x + Google Places, `docs/leads.md`)
+- [ ] Gestão de leads no CRM substituindo as planilhas do n8n + Google Agenda (em andamento)
+- [ ] Fase 5: endurecimento e deploy

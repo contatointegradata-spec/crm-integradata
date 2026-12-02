@@ -60,6 +60,15 @@ class Settings(BaseSettings):
     # Quantos dias de métricas a sincronização recalcula (a Meta ajusta os números por dias).
     meta_insights_days: int = 7
 
+    # Busca de leads por IA (Fase 4). Sem as chaves a tela avisa e não chama nada.
+    anthropic_api_key: str = ""
+    leads_model: str = "claude-opus-5-5"
+    google_places_api_key: str = ""
+    # Orçamento mensal da busca (Google Places + Claude), em dólares. 0 = sem limite.
+    leads_monthly_budget_usd: float = 20.0
+    # Custo estimado por chamada de Text Search com os campos usados (confira na tabela do Google).
+    leads_places_cost_usd: float = 0.035
+
     # Pasta das imagens enviadas pelo CRM (publicações e anúncios). No Docker: volume "media".
     media_dir: str = "./data/media"
     media_max_mb: int = 8

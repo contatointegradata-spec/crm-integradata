@@ -203,3 +203,14 @@ export const marketingApi = {
   removePost: (id) => api(`/marketing/posts/${id}`, { method: 'DELETE' }),
   postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
 }
+
+// --- Busca de leads por IA (Fase 4) ---
+
+export const leadsApi = {
+  status: () => api('/leads/status'),
+  search: (body) => api('/leads/search', { method: 'POST', body }),
+  searches: () => api('/leads/searches'),
+  search_: (id) => api(`/leads/searches/${id}`),
+  updateResult: (id, status) => api(`/leads/results/${id}`, { method: 'PATCH', body: { status } }),
+  import: (body) => api('/leads/import', { method: 'POST', body }),
+}

@@ -391,3 +391,16 @@ substituem). As tools chamam os services do CRM (mesmas validações da tela), e
 `write` e é auditada como `mcp.<tool>`. Por segurança não há tool de excluir, e campanhas da Meta só
 podem ser **pausadas** e com `confirm=true` — nunca ativadas (isso gasta dinheiro). Erros do CRM
 viram `ToolError` com a mensagem em português, para o modelo entender e corrigir.
+
+## ADR-041 — Busca de leads: Claude (SDK oficial) + Google Places, importação pela captura
+**Data:** 2026-12-02 · **Status:** aceito
+
+A interpretação do pedido e a qualificação usam o SDK oficial `anthropic` (2.x) com **saídas
+estruturadas** (`beta.messages.parse` com modelos Pydantic), modelo `claude-opus-5-5` e
+`fallbacks: "default"`. Esforço: `low` para interpretar e `medium` para qualificar. A descoberta usa
+a Places API (New) com *field mask* mínimo e cache de 30 dias por consulta, para não pagar duas vezes.
+Os filtros (sem site, telefone, Instagram, avaliações) rodam no CRM, de forma determinística. A IA só
+dá nota e sugere a mensagem. Importar passa por `capture.ingest` (fonte "busca-ia"), então dedup,
+tarefa de primeiro contato, automações e webhooks funcionam como em qualquer lead. Orçamento mensal
+configurável bloqueia novas buscas ao estourar. Testes simulam Claude (`httpx2.MockTransport`, o
+transporte do SDK 2.x) e Google (`httpx.MockTransport`), sem nenhuma chamada real.

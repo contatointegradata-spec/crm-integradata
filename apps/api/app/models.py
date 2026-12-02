@@ -24,6 +24,7 @@ from app.modules.contracts.models import (
 )
 from app.modules.custom_fields.models import CustomFieldDefinition
 from app.modules.forms.models import Form
+from app.modules.leads.models import LeadPlaceCache, LeadResult, LeadSearch
 from app.modules.marketing.models import (
     MediaAsset,
     MetaAd,
@@ -62,6 +63,9 @@ __all__ = [
     "CustomFieldDefinition",
     "Form",
     "Installment",
+    "LeadPlaceCache",
+    "LeadResult",
+    "LeadSearch",
     "MediaAsset",
     "MetaAd",
     "MetaAdSet",

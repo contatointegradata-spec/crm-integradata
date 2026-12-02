@@ -5,13 +5,22 @@ from pydantic import BaseModel, EmailStr, Field
 
 
 class StatusOut(BaseModel):
-    configured: bool  # GOOGLE_OAUTH_CLIENT_ID/SECRET definidos
+    configured: bool  # existe cliente OAuth (salvo na tela ou no .env)
+    client_source: str | None = None  # "crm" (salvo na tela) | "env" (.env do servidor)
+    client_id: str | None = None  # não é segredo; ajuda a conferir qual cliente está em uso
     connected: bool
     email: str | None = None
     status: str | None = None
     last_error: str | None = None
     connected_at: datetime | None = None
     redirect_uri: str
+
+
+class ClientIn(BaseModel):
+    """Cliente OAuth criado no Google Cloud (tipo "Aplicativo da Web")."""
+
+    client_id: str = Field(min_length=20, max_length=200)
+    client_secret: str = Field(min_length=10, max_length=200)
 
 
 class Slot(BaseModel):

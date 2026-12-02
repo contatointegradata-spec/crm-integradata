@@ -64,11 +64,61 @@ def check_state(state: str) -> uuid.UUID:
 
 
 async def get_connection(db: AsyncSession) -> GoogleConnection | None:
+    """A linha da conexão (pode existir só com o cliente OAuth salvo, sem conta conectada)."""
     return await db.scalar(select(GoogleConnection).limit(1))
 
 
+def is_connected(conn: GoogleConnection | None) -> bool:
+    return conn is not None and bool(conn.refresh_token_enc)
+
+
+async def oauth_client(db: AsyncSession) -> tuple[client.Creds | None, str | None]:
+    """Cliente OAuth em uso e de onde veio: o salvo na tela ("crm") ou o do .env ("env")."""
+    conn = await get_connection(db)
+    if conn is not None and conn.client_id and conn.client_secret_enc:
+        return (conn.client_id, decrypt(conn.client_secret_enc)), "crm"
+    s = get_settings()
+    if s.google_oauth_client_id and s.google_oauth_client_secret:
+        return (s.google_oauth_client_id.strip(), s.google_oauth_client_secret.strip()), "env"
+    return None, None
+
+
+async def require_client(db: AsyncSession) -> client.Creds:
+    creds, _ = await oauth_client(db)
+    if creds is None:
+        raise AppError(
+            409,
+            "google_not_configured",
+            "Informe o Client ID e o Client Secret do Google (Configurações > Integrações).",
+        )
+    return creds
+
+
+async def save_client(db: AsyncSession, client_id: str, client_secret: str) -> GoogleConnection:
+    client_id, client_secret = client_id.strip(), client_secret.strip()
+    if not client_id.endswith(".apps.googleusercontent.com"):
+        raise AppError(
+            422,
+            "invalid_client_id",
+            "Client ID inválido: ele termina com .apps.googleusercontent.com.",
+        )
+    if len(client_secret) < 10:
+        raise AppError(422, "invalid_client_secret", "Client Secret inválido.")
+    conn = await get_connection(db)
+    if conn is None:
+        conn = GoogleConnection(calendar_id="primary", status="not_connected", scopes="")
+        db.add(conn)
+    elif conn.client_id and conn.client_id != client_id and conn.refresh_token_enc:
+        # Outro cliente OAuth: o token da conta antiga não vale para ele.
+        conn.refresh_token_enc, conn.status, conn.email = None, "not_connected", None
+    conn.client_id = client_id
+    conn.client_secret_enc = encrypt(client_secret)
+    await db.flush()
+    return conn
+
+
 async def connect(db: AsyncSession, code: str, user_id: uuid.UUID) -> GoogleConnection:
-    tokens = await client.exchange_code(code)
+    tokens = await client.exchange_code(code, await require_client(db))
     refresh = tokens.get("refresh_token")
     if not refresh:
         raise AppError(
@@ -80,7 +130,7 @@ async def connect(db: AsyncSession, code: str, user_id: uuid.UUID) -> GoogleConn
     info = await client.userinfo(str(tokens["access_token"]))
     conn = await get_connection(db)
     if conn is None:
-        conn = GoogleConnection(refresh_token_enc="", calendar_id="primary")
+        conn = GoogleConnection(calendar_id="primary", scopes="")
         db.add(conn)
     conn.refresh_token_enc = encrypt(str(refresh))
     conn.email = info.get("email")
@@ -93,18 +143,24 @@ async def connect(db: AsyncSession, code: str, user_id: uuid.UUID) -> GoogleConn
 
 
 async def disconnect(db: AsyncSession) -> None:
+    """Desconecta a conta. O cliente OAuth salvo na tela continua (para reconectar rápido)."""
     conn = await get_connection(db)
     if conn is None:
         return
-    with contextlib.suppress(AppError):  # já revogado ou chave trocada: apaga do mesmo jeito
-        await client.revoke(decrypt(conn.refresh_token_enc))
-    await db.delete(conn)
+    if conn.refresh_token_enc:
+        with contextlib.suppress(AppError):  # já revogado ou chave trocada: segue do mesmo jeito
+            await client.revoke(decrypt(conn.refresh_token_enc))
+    if conn.client_id:
+        conn.refresh_token_enc, conn.email, conn.connected_at = None, None, None
+        conn.status, conn.last_error = "not_connected", None
+    else:
+        await db.delete(conn)
     await db.flush()
 
 
 async def _require(db: AsyncSession) -> tuple[GoogleConnection, str]:
     conn = await get_connection(db)
-    if conn is None:
+    if conn is None or not conn.refresh_token_enc:
         raise AppError(
             409,
             "google_not_connected",
@@ -115,8 +171,9 @@ async def _require(db: AsyncSession) -> tuple[GoogleConnection, str]:
 
 async def _call(db: AsyncSession, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
     conn, refresh = await _require(db)
+    creds = await require_client(db)
     try:
-        result = await client.calendar(refresh, method, path, **kwargs)
+        result = await client.calendar(refresh, creds, method, path, **kwargs)
     except client.GoogleError as exc:
         conn.status, conn.last_error = "error", exc.message
         raise
@@ -338,7 +395,7 @@ async def create_meeting(
 async def today_events(db: AsyncSession) -> list[dict[str, Any]]:
     """Eventos de hoje na agenda (para a tela Hoje). Sem conexão: lista vazia."""
     conn = await get_connection(db)
-    if conn is None:
+    if conn is None or not conn.refresh_token_enc:
         return []
     tz = business_tz()
     today = now_local().date()

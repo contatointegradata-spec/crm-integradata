@@ -72,18 +72,25 @@ o evento `followup.due`. Copie o segredo para o nó de verificação de assinatu
 
 ## Google Agenda
 
-1. No [Google Cloud Console](https://console.cloud.google.com/): crie (ou use) um projeto, ative a
-   **Google Calendar API** e configure a tela de consentimento OAuth (tipo "Interno" se a conta for
-   do Google Workspace; senão "Externo" e adicione o e-mail da agenda como usuário de teste).
-2. Credenciais › Criar credenciais › **ID do cliente OAuth** › "Aplicativo da Web". Em "URIs de
-   redirecionamento autorizados" coloque `https://SEU-CRM/api/v1/google/oauth/callback`
-   (a tela de Integrações mostra a URI exata).
-3. No servidor: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` no `.env` e reinicie a API.
-4. No CRM: Configurações › Integrações › **Conectar conta Google** (precisa ser administrador).
+Conexão em **Configurações › Integrações › Google Agenda › Conectar conta Google** (administrador).
 
-O refresh token fica criptografado no banco (`ENCRYPTION_KEY`). Horários oferecidos: dias úteis,
-`MEETING_START_HOUR`–`MEETING_END_HOUR`, com `MEETING_MIN_NOTICE_HOURS` de antecedência. A tela
-Hoje mostra os compromissos do dia.
+Na primeira vez o CRM pede o **cliente OAuth** do Google (criado uma vez no Google Cloud):
+1. [Google Cloud Console](https://console.cloud.google.com/): ative a **Google Calendar API** e
+   configure a tela de permissão OAuth. Use "Interno" se a conta for do Google Workspace. Se for
+   "Externo", clique em **Publicar app**: em modo "Teste" a conexão cai a cada 7 dias.
+2. Credenciais › Criar credenciais › **ID do cliente OAuth** › "Aplicativo da Web". Cole a URI
+   mostrada no CRM em **URIs de redirecionamento autorizados**, e não em "Origens JavaScript".
+3. No CRM, cole o Client ID e o Client Secret e clique em **Salvar e conectar**. O segredo fica
+   criptografado no banco, e o CRM leva você ao Google para autorizar a agenda.
+
+Alternativa: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` no `.env`. O cliente salvo
+pela tela tem prioridade. Depois de editar o `.env`, rode `docker compose up -d api worker`,
+porque o `restart` não relê o arquivo.
+
+O refresh token fica criptografado no banco (`ENCRYPTION_KEY` do `.env` da VPS; o secret do
+GitHub não é usado pelo CRM). Horários oferecidos: dias úteis, `MEETING_START_HOUR` a
+`MEETING_END_HOUR`, com `MEETING_MIN_NOTICE_HOURS` de antecedência. A tela Hoje mostra os
+compromissos do dia.
 
 ## Migração da planilha
 

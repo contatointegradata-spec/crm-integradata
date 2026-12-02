@@ -13,7 +13,7 @@ from app.modules.audit.service import record_audit
 from app.modules.auth.deps import get_current_user, require_session_admin
 from app.modules.auth.models import User
 from app.modules.google import client, service
-from app.modules.google.schemas import EventOut, MeetingIn, MeetingOut, Slot, StatusOut
+from app.modules.google.schemas import ClientIn, EventOut, MeetingIn, MeetingOut, Slot, StatusOut
 
 logger = logging.getLogger("app.google")
 router = APIRouter(tags=["google"])
@@ -25,26 +25,39 @@ async def google_status(
     db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
 ) -> StatusOut:
     conn = await service.get_connection(db)
+    connected = service.is_connected(conn)
+    creds, source = await service.oauth_client(db)
     return StatusOut(
-        configured=client.configured(),
-        connected=conn is not None,
-        email=conn.email if conn else None,
-        status=conn.status if conn else None,
-        last_error=conn.last_error if conn else None,
-        connected_at=conn.connected_at if conn else None,
+        configured=creds is not None,
+        client_source=source,
+        client_id=creds[0] if creds else None,
+        connected=connected,
+        email=conn.email if conn and connected else None,
+        status=conn.status if conn and connected else None,
+        last_error=conn.last_error if conn and connected else None,
+        connected_at=conn.connected_at if conn and connected else None,
         redirect_uri=client.redirect_uri(),
     )
 
 
+@router.put("/google/client", response_model=StatusOut, summary="Salvar o cliente OAuth do Google")
+async def save_client(
+    data: ClientIn, db: AsyncSession = Depends(get_db), user: User = Depends(require_session_admin)
+) -> StatusOut:
+    conn = await service.save_client(db, data.client_id, data.client_secret)
+    await record_audit(
+        db, action="google.client_saved", actor=user, entity_type="google", entity_id=conn.id
+    )
+    await db.commit()
+    return await google_status(db, user)
+
+
 @router.post("/google/oauth/start", summary="Começar a conexão (devolve a URL do Google)")
-async def oauth_start(user: User = Depends(require_session_admin)) -> dict[str, str]:
-    if not client.configured():
-        raise AppError(
-            409,
-            "google_not_configured",
-            "Defina GOOGLE_OAUTH_CLIENT_ID e GOOGLE_OAUTH_CLIENT_SECRET no servidor.",
-        )
-    return {"url": client.authorize_url(service.make_state(user))}
+async def oauth_start(
+    db: AsyncSession = Depends(get_db), user: User = Depends(require_session_admin)
+) -> dict[str, str]:
+    creds = await service.require_client(db)
+    return {"url": client.authorize_url(service.make_state(user), creds)}
 
 
 @router.get("/google/oauth/callback", include_in_schema=False)

@@ -3,7 +3,7 @@
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
 contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
 
-> **Status:** Fase 3 em andamento: captura de leads (site/n8n), API Keys e webhooks de saída prontos.
+> **Status:** Fase 3 concluída (captura, formulários, automações, relatórios, auditoria). Em andamento: módulo Marketing (Meta).
 > Ver [roadmap](#roadmap) e [integrações](docs/integrations.md).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
@@ -193,8 +193,9 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 - [x] **Fase 0 — Fundação:** monorepo, Docker, CI, login, layout, paleta de comandos, atalhos
 - [x] **Fase 1 — Núcleo CRM:** contatos, empresas, tags, campos personalizados, timeline, tarefas, CSV, deduplicação, busca
 - [x] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
-- [ ] **Fase 3 — Captura e Integrações:** ✅ webhooks de captura (log, reprocessar, idempotência), ✅ API Keys,
-  ✅ webhooks de saída (HMAC + retentativas), ✅ n8n · pendente: formulários embutíveis, automações, dashboard completo
+- [x] **Fase 3 — Captura e Integrações:** webhooks de captura (log, reprocessar, idempotência), API Keys,
+  webhooks de saída (HMAC + retentativas), n8n, formulários embutíveis, automações, relatórios, auditoria
+- [ ] **Marketing (Meta):** dashboard de anúncios, campanhas, publicações e Lead Ads
 - [ ] **Fase 4 — MCP e Busca de leads com IA**
 - [ ] **Fase 5 — Endurecimento e deploy**
 

@@ -305,3 +305,39 @@ reenviar pela tela). O segredo fica legível no banco para o admin conseguir con
 (trade-off aceito: quem lê o banco já tem os dados de todo o CRM). Proteção contra SSRF: só
 destinos que resolvem para IP público (`WEBHOOK_ALLOW_PRIVATE_URLS` libera rede interna) e só
 https em produção; redirecionamentos não são seguidos.
+
+## ADR-033 — Formulários embutíveis reaproveitam a captura
+**Data:** 2026-12-02 · **Status:** aceito
+
+Um formulário não tem regras próprias: ele aponta para uma **fonte de captura**, e cada envio passa
+por `capture.service.ingest` (o mesmo caminho do webhook do n8n). Assim deduplicação, oportunidade,
+tarefa, log com "Reprocessar" e webhooks de saída valem igual para todas as origens.
+A página do formulário é HTML autônomo servido pela API (`/api/v1/forms/public/{slug}`), sem
+dependências externas, liberada para iframe com `Content-Security-Policy: frame-ancestors *` (as
+demais rotas continuam com `X-Frame-Options: DENY`). O embed (`embed.js`) só cria o iframe e repassa
+UTMs, página e referrer; a altura se ajusta por `postMessage`. Por ser iframe, o envio é na mesma
+origem da API e não precisa de CORS. Anti-spam: campo isca (`website`), rate limit por IP e
+idempotência por envio (`_id` gerado no navegador).
+
+## ADR-034 — Automações simples rodam no worker, enfileiradas pelo emit_event
+**Data:** 2026-12-02 · **Status:** aceito
+
+Regras "quando → se → então" ficam em `automations` (gatilho, condições em E, ações em ordem).
+`emit_event` (ADR-032) também cria uma `AutomationRun` pendente para cada regra ativa do gatilho,
+na mesma transação; o job `deliver_webhooks` roda primeiro as automações e depois os webhooks.
+Executar fora da requisição mantém a tela rápida e isola falhas (uma ação que falha desfaz as
+anteriores da mesma execução via SAVEPOINT e fica registrada com status "erro").
+Uma ação pode gerar novos eventos (ex.: mover etapa); essas execuções herdam `depth + 1` e param em
+3, para evitar ciclos. Gatilhos de agenda (tarefa atrasada, contrato a vencer em 30 dias) vêm do job
+diário `automation_schedule`, com `dedupe_key` única para não repetir no mesmo dia/contrato.
+Sem canvas de propósito: fluxos com várias etapas continuam no n8n (ação "Chamar webhook").
+
+## ADR-035 — Relatórios calculados em Python sobre consultas simples
+**Data:** 2026-12-02 · **Status:** aceito
+
+O volume do CRM é pequeno (uso interno), então os relatórios agregam em Python a partir de
+consultas diretas, em vez de SQL específico do Postgres. Ganho: o mesmo código roda no SQLite dos
+testes e fica legível para o dono. O funil é **cumulativo**: uma oportunidade ganha (ou numa etapa
+mais adiante) conta como tendo passado pelas etapas abertas anteriores, mesmo que tenha pulado
+alguma no kanban. O tempo por etapa usa `seconds_in_previous` do histórico de etapas.
+O CSV é gerado no navegador (`;` e BOM, para abrir certo no Excel em pt-BR).

@@ -143,3 +143,21 @@ export const webhooksApi = {
   deliveries: (id) => api(`/webhooks/${id}/deliveries`),
   retry: (deliveryId) => api(`/webhooks/deliveries/${deliveryId}/retry`, { method: 'POST' }),
 }
+
+// --- Fase 3: formulários, automações, relatórios, auditoria, senha ---
+
+export const formsApi = {
+  ...resource('/forms'),
+}
+
+export const automationsApi = {
+  ...resource('/automations'),
+  triggers: () => api('/automations/triggers'),
+  runs: (params) => api(`/automations/runs${toQuery(params)}`),
+}
+
+export const reportsApi = (params) => api(`/dashboard/reports${toQuery(params)}`)
+
+export const auditApi = (params) => api(`/audit${toQuery(params)}`)
+
+export const changePassword = (body) => api('/auth/password', { method: 'POST', body })

@@ -54,7 +54,10 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   CSV, duplicados, busca)
 - [x] Fase 2: pipeline e contratos (kanban, forecast, templates TipTap, PDF WeasyPrint, parcelas,
   alertas diários no worker, MRR)
-- [~] Fase 3: ✅ captura (`modules/capture`), API Keys (`modules/api_keys`, Bearer em
-  `get_current_user`), webhooks de saída (`modules/webhooks`, `emit_event` nos services + job
-  `deliver_webhooks`) · [ ] formulários embutíveis, automações, dashboard completo
+- [x] Fase 3: captura (`modules/capture`, `ingest()` reutilizável), API Keys (`modules/api_keys`,
+  Bearer em `get_current_user`), webhooks de saída (`modules/webhooks`, `emit_event` nos services +
+  job `deliver_webhooks`), formulários embutíveis (`modules/forms`, assets em `forms/assets/`),
+  automações (`modules/automations`, enfileiradas pelo `emit_event`), relatórios
+  (`dashboard/reports.py`), auditoria (`GET /audit`), troca de senha
+- [~] Marketing (Meta): menu Marketing (Dashboard, Campanhas, Publicações), ver `docs/meta.md`
 - [ ] Fase 4: MCP e busca de leads com IA · [ ] Fase 5: endurecimento e deploy

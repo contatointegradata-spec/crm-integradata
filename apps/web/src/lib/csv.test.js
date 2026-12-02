@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { detectDelimiter, parseCsv, parseCsvWithHeader } from './csv'
+import { detectDelimiter, parseCsv, parseCsvWithHeader, toCsv } from './csv'
 
 describe('csv', () => {
   it('detecta ponto e vírgula do Excel pt-BR', () => {
@@ -23,5 +23,16 @@ describe('csv', () => {
     expect(headers).toEqual(['Nome', 'E-mail', 'Coluna 3'])
     expect(rows[0]).toEqual({ Nome: 'Ana', 'E-mail': 'a@x.com', 'Coluna 3': 'extra' })
     expect(rows[1]).toEqual({ Nome: 'Beto', 'E-mail': '', 'Coluna 3': '' })
+  })
+})
+
+describe('toCsv', () => {
+  it('usa ponto e vírgula e escapa aspas, quebras e separadores', () => {
+    expect(
+      toCsv([
+        ['a', 'b;c'],
+        ['x"y', null],
+      ]),
+    ).toBe('a;"b;c"\r\n"x""y";')
   })
 })

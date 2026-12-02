@@ -9,6 +9,7 @@ import {
   SquareKanban,
   Sun,
   Users,
+  Workflow,
 } from 'lucide-vue-next'
 
 /**
@@ -98,6 +99,15 @@ export const NAV_ITEMS = [
     description: 'Leads do site e do n8n entram sozinhos: contato, oportunidade e tarefa.',
   },
   {
+    name: 'automations',
+    path: '/automacoes',
+    label: 'Automações',
+    icon: Workflow,
+    hotkey: 'u',
+    phase: 3,
+    description: 'Quando algo acontece no CRM: conferir condições e executar ações.',
+  },
+  {
     name: 'leads',
     path: '/buscar-leads',
     label: 'Buscar leads',
@@ -119,7 +129,6 @@ export const NAV_ITEMS = [
     hotkey: 'r',
     phase: 3,
     description: 'Conversão, pipeline, MRR, origem dos leads e desempenho.',
-    planned: ['Filtros por período, pipeline e origem', 'Exportar CSV'],
   },
 ]
 

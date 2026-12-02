@@ -156,3 +156,12 @@ Detalhes de uso com o n8n em [integrations.md](integrations.md).
 | `POST` | `/webhooks/{id}/test` | Envia um evento `ping` agora e devolve o resultado |
 | `GET` | `/webhooks/{id}/deliveries` | Últimas entregas (status, tentativas, HTTP, erro) |
 | `POST` | `/webhooks/deliveries/{id}/retry` | Reenvia agora |
+| `GET` | `/forms/public/{slug}` · `/forms/public/{slug}/embed.js` | **Públicos.** Página do formulário (pode ir em iframe) e script de embed |
+| `POST` | `/forms/public/{slug}/submit` | **Público.** Envio (`_id` dá idempotência; campo isca `website`; rate limit por IP) |
+| `GET/POST/PATCH/DELETE` | `/forms[/{id}]` | Formulários (campos, textos, fonte de captura, cor, ativo). Escrita só admin |
+| `GET` | `/automations/triggers` | Gatilhos e campos disponíveis para condições |
+| `GET/POST/PATCH/DELETE` | `/automations[/{id}]` | Automações (`trigger`, `conditions`, `actions`, `is_active`). Escrita só admin |
+| `GET` | `/automations/runs` | Últimas execuções (`automation_id` opcional) |
+| `GET` | `/dashboard/reports` | Relatórios: `date_from`, `date_to`, `pipeline_id` → origem, funil, tempo por etapa, responsáveis |
+| `GET` | `/audit` | Log de auditoria (cursor; `action` por prefixo, `entity_type`, `entity_id`, `actor_id`, `date_from`, `date_to`). Só admin |
+| `POST` | `/auth/password` | Troca a própria senha (`current_password`, `new_password` ≥ 10) e encerra as outras sessões |

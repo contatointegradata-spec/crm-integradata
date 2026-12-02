@@ -16,6 +16,8 @@ const PAGES = {
   contracts: () => import('@/pages/ContractsPage.vue'),
   settings: () => import('@/pages/SettingsPage.vue'),
   capture: () => import('@/pages/CapturePage.vue'),
+  automations: () => import('@/pages/AutomationsPage.vue'),
+  reports: () => import('@/pages/ReportsPage.vue'),
 }
 
 const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), SETTINGS_ITEM].map((item) => ({

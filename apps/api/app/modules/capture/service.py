@@ -11,6 +11,7 @@ Idempotência: a mesma `Idempotency-Key` (ou `external_id`) na mesma fonte devol
 resultado anterior em vez de criar outro lead (útil quando o n8n reenvia).
 """
 
+import logging
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -18,6 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import text
@@ -501,3 +503,68 @@ async def list_events(
     )
     rows = list((await db.execute(stmt)).scalars())
     return build_page(rows, limit=limit, sort_attr="created_at")
+
+
+logger = logging.getLogger("app.capture")
+
+
+async def ingest(
+    db: AsyncSession,
+    source: CaptureSource,
+    payload: dict[str, Any],
+    *,
+    idempotency_key: str | None,
+    ip: str | None,
+) -> tuple[CaptureEvent, bool]:
+    """Recebe um lead com idempotência e registro de erro; faz commit.
+
+    Usado pelo webhook público, pelos formulários embutíveis e pelo Lead Ads da Meta.
+    Devolve `(evento, repetido)`: `repetido=True` quando a mesma chave já tinha sido
+    processada (devolve o resultado anterior sem criar nada). Em erro, grava o evento com
+    status "error" (para reprocessar depois) e levanta `AppError` 4xx.
+    """
+    slug = source.slug
+    existing = await find_event(db, slug, idempotency_key)
+    if existing is not None and existing.status != "error":
+        return existing, True
+
+    source_id, existing_id = source.id, existing.id if existing else None
+    try:
+        event = await process(
+            db, source, payload, idempotency_key=idempotency_key, ip=ip, event=existing
+        )
+        await db.commit()
+    except IntegrityError:
+        # Dois envios simultâneos com a mesma chave: o outro venceu, devolve o dele.
+        await db.rollback()
+        winner = await find_event(db, slug, idempotency_key)
+        if winner is None:
+            raise
+        return winner, True
+    except Exception as exc:
+        await db.rollback()
+        message = exc.message if isinstance(exc, AppError) else "Erro inesperado ao processar."
+        if not isinstance(exc, AppError):
+            logger.exception("falha na captura", extra={"source": slug})
+        source = await get_source(db, source_id)
+        event = await record_error(
+            db,
+            source=source,
+            payload=payload,
+            idempotency_key=idempotency_key,
+            ip=ip,
+            message=message,
+            event_id=existing_id,
+        )
+        await db.commit()
+        raise AppError(
+            exc.status_code if isinstance(exc, AppError) and exc.status_code < 500 else 422,
+            "capture_failed",
+            message,
+            details={"event_id": str(event.id)},
+        ) from exc
+
+    from app.modules.webhooks.service import kick_if_needed
+
+    await kick_if_needed(db)
+    return event, False

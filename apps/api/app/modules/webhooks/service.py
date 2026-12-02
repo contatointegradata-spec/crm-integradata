@@ -129,7 +129,13 @@ async def opportunity_data(
 
 
 async def emit_event(db: AsyncSession, event: str, data: dict[str, Any]) -> int:
-    """Cria uma entrega pendente para cada destino ativo que assina `event`."""
+    """Cria uma entrega pendente para cada destino ativo que assina `event`.
+
+    Também enfileira as automações do mesmo gatilho (ver `app/modules/automations`).
+    """
+    from app.modules.automations.service import enqueue
+
+    await enqueue(db, event, _jsonable(data))
     endpoints = [
         e
         for e in (

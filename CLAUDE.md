@@ -67,5 +67,6 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 - [ ] Gestão de leads no CRM substituindo as planilhas do n8n + Google Agenda (em andamento):
   funil `modules/conversations` (etapa Qualificado, `/conversations/*`, `/imports/leads-sheet`),
   catálogo `modules/catalog`, cadências `modules/followups` (evento `followup.due`, jobs
-  `followups_due` e `followups_remarketing`), tela Leads › Follow-up. Guia: `docs/whatsapp-leads.md`
+  `followups_due` e `followups_remarketing`), tela Leads › Follow-up, Google Agenda `modules/google`
+  (OAuth, `/calendar/availability`, `/calendar/meetings` com Meet). Guia: `docs/whatsapp-leads.md`
 - [ ] Fase 5: endurecimento e deploy

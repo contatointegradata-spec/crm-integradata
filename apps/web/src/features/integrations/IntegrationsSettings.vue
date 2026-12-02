@@ -8,12 +8,14 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import StatusBadge from '@/components/ui/StatusBadge.vue'
+import GoogleSettings from '@/features/integrations/GoogleSettings.vue'
 import MetaSettings from '@/features/marketing/MetaSettings.vue'
-import { captureApi, marketingApi, webhooksApi } from '@/lib/crm'
+import { captureApi, googleApi, marketingApi, webhooksApi } from '@/lib/crm'
 
 const sources = useQuery({ queryKey: ['capture', 'sources'], queryFn: captureApi.sources })
 const hooks = useQuery({ queryKey: ['webhooks'], queryFn: webhooksApi.list })
 const meta = useQuery({ queryKey: ['marketing', 'connection'], queryFn: marketingApi.connection })
+const google = useQuery({ queryKey: ['google', 'status'], queryFn: googleApi.status })
 
 const n8n = computed(() => {
   const s = sources.data.value?.filter((x) => x.is_active).length ?? 0
@@ -65,11 +67,19 @@ const cards = computed(() => [
   },
   {
     key: 'google',
-    name: 'Google (Agenda, Gmail, Sheets, Places)',
-    description: 'Reuniões na agenda, e-mails na timeline e busca de leads (Fase 4).',
-    status: 'Em breve',
-    tone: 'neutral',
-    detail: '',
+    name: 'Google Agenda',
+    description: 'Horários livres e reuniões com Google Meet marcadas pelo agente do WhatsApp.',
+    status: google.data.value?.connected
+      ? google.data.value.status === 'connected'
+        ? 'Conectado'
+        : 'Com erro'
+      : 'Não conectado',
+    tone: google.data.value?.connected
+      ? google.data.value.status === 'connected'
+        ? 'success'
+        : 'danger'
+      : 'neutral',
+    detail: google.data.value?.email ?? 'Conecte a conta abaixo.',
     links: [],
   },
 ])
@@ -96,6 +106,11 @@ const cards = computed(() => [
       </div>
     </li>
   </ul>
+
+  <section aria-labelledby="google-title" class="mt-8">
+    <h3 id="google-title" class="mb-3 text-[15px] font-normal">Google Agenda</h3>
+    <GoogleSettings />
+  </section>
 
   <section aria-labelledby="meta-title" class="mt-8">
     <h3 id="meta-title" class="mb-3 text-[15px] font-normal">Meta (Facebook e Instagram)</h3>

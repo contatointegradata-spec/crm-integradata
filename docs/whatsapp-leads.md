@@ -23,6 +23,8 @@ O CRM é o único lugar dos leads. Os fluxos do n8n conversam com ele pela API
 | 02 Atendimento (tool `salvar_lead`) | `POST /api/v1/conversations/qualify` `{phone, name, interest, notes?}` | Leva a oportunidade para **Qualificado**, emite `lead.qualified` e inicia a cadência padrão. |
 | 02 Atendimento (tool `consultar_servicos`) | `GET /api/v1/services?active=true` | Catálogo de serviços (Configurações › Serviços). |
 | 01 Prospecção | `GET /api/v1/conversations/contact?phone=` | 404 se o número ainda não está no CRM (checagem de duplicado). |
+| 02 Atendimento (tool `ver_horarios_livres`) | `GET /api/v1/calendar/availability?date=&days=3` | Horários livres (de 30 em 30 min) na agenda conectada, com `label` pronto: "qua, 03/12 às 10:00". |
+| 02 Atendimento (tool `agendar_reuniao`) | `POST /api/v1/calendar/meetings` `{phone, start, topic?, email?, duration_min?}` | Cria o evento com **Google Meet** (convida o lead se houver e-mail), tarefa "Reunião", move para **Reunião agendada** e para o follow-up. Devolve `label` e `meet_link`. 409 `slot_taken` se o horário foi ocupado. |
 | 07 Follow-up | `POST /api/v1/followups/{id}/sent` `{text}` / `/failed` `{error}` | Confirma o envio (agenda o próximo passo) ou registra a falha. |
 | 99 Migração | `POST /api/v1/imports/leads-sheet`, `POST /api/v1/services/bulk` | Migração única da planilha (chave de um **administrador**). |
 
@@ -67,6 +69,21 @@ CRM manda o evento de novo (até 3 tentativas).
 
 **Configurar:** Configurações › Webhooks de saída › novo destino com a URL do Webhook do fluxo 07 e
 o evento `followup.due`. Copie o segredo para o nó de verificação de assinatura.
+
+## Google Agenda
+
+1. No [Google Cloud Console](https://console.cloud.google.com/): crie (ou use) um projeto, ative a
+   **Google Calendar API** e configure a tela de consentimento OAuth (tipo "Interno" se a conta for
+   do Google Workspace; senão "Externo" e adicione o e-mail da agenda como usuário de teste).
+2. Credenciais › Criar credenciais › **ID do cliente OAuth** › "Aplicativo da Web". Em "URIs de
+   redirecionamento autorizados" coloque `https://SEU-CRM/api/v1/google/oauth/callback`
+   (a tela de Integrações mostra a URI exata).
+3. No servidor: `GOOGLE_OAUTH_CLIENT_ID` e `GOOGLE_OAUTH_CLIENT_SECRET` no `.env` e reinicie a API.
+4. No CRM: Configurações › Integrações › **Conectar conta Google** (precisa ser administrador).
+
+O refresh token fica criptografado no banco (`ENCRYPTION_KEY`). Horários oferecidos: dias úteis,
+`MEETING_START_HOUR`–`MEETING_END_HOUR`, com `MEETING_MIN_NOTICE_HOURS` de antecedência. A tela
+Hoje mostra os compromissos do dia.
 
 ## Migração da planilha
 

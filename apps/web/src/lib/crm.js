@@ -231,3 +231,9 @@ export const followupsApi = {
   stop: (id) => api(`/followups/${id}/stop`, { method: 'POST' }),
   messages: (id) => api(`/followups/${id}/messages`),
 }
+export const googleApi = {
+  status: () => api('/google/status'),
+  start: () => api('/google/oauth/start', { method: 'POST' }),
+  disconnect: () => api('/google/connection', { method: 'DELETE' }),
+  today: () => api('/calendar/today'),
+}

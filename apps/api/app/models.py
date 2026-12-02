@@ -26,6 +26,7 @@ from app.modules.contracts.models import (
 from app.modules.custom_fields.models import CustomFieldDefinition
 from app.modules.followups.models import Cadence, FollowupMessage, FollowupRun
 from app.modules.forms.models import Form
+from app.modules.google.models import GoogleConnection
 from app.modules.leads.models import LeadPlaceCache, LeadResult, LeadSearch
 from app.modules.marketing.models import (
     MediaAsset,
@@ -67,6 +68,7 @@ __all__ = [
     "FollowupMessage",
     "FollowupRun",
     "Form",
+    "GoogleConnection",
     "Installment",
     "LeadPlaceCache",
     "LeadResult",

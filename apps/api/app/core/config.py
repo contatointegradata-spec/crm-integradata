@@ -69,6 +69,17 @@ class Settings(BaseSettings):
     # Custo estimado por chamada de Text Search com os campos usados (confira na tabela do Google).
     leads_places_cost_usd: float = 0.035
 
+    # Google Agenda (OAuth2). Redirect URI autorizada no Google Cloud:
+    #   {PUBLIC_URL}/api/v1/google/oauth/callback
+    google_oauth_client_id: str = ""
+    google_oauth_client_secret: str = ""
+    # Reuniões: duração padrão e janela em que o agente pode oferecer horários (Brasília).
+    meeting_duration_min: int = 30
+    meeting_start_hour: int = 9
+    meeting_end_hour: int = 18
+    # Antecedência mínima para marcar (horas).
+    meeting_min_notice_hours: int = 2
+
     # Follow-up pelo WhatsApp: no máximo N envios por dia (protege o número contra bloqueio).
     followup_daily_limit: int = 40
 

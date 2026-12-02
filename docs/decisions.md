@@ -427,3 +427,15 @@ CRM") lê as abas com a credencial que o n8n já tem e envia para `POST /imports
 `POST /services/bulk`. A importação acha o contato pelo telefone (com ou sem o 9), só move a
 oportunidade para a frente e grava uma nota "Importado da planilha (linha N)"; rodar de novo pula as
 linhas já importadas. Leads migrados **não** entram em cadência, para não disparar mensagens em massa.
+
+## ADR-044 — Google Agenda por OAuth no CRM (não mais nos nós do n8n)
+**Data:** 2026-12-02 · **Status:** aceito
+
+A agenda é conectada uma vez no CRM (OAuth2 "Aplicativo da Web", escopos `calendar.events` e
+`calendar.readonly`, `access_type=offline`), com o refresh token criptografado (Fernet). O `state`
+do OAuth é assinado com a `SECRET_KEY` e expira em 10 minutos. Chamamos a Calendar API v3 por HTTP
+(`httpx`), sem o SDK do Google: são só três operações (FreeBusy, inserir evento com
+`conferenceDataVersion=1` para criar o Meet, listar eventos do dia) e assim os testes simulam tudo
+com `httpx.MockTransport`. O agente do n8n só vê `/calendar/availability` e `/calendar/meetings`,
+que também cuidam do CRM (tarefa, etapa "Reunião agendada", fim do follow-up), então os nós de
+Google Calendar e a credencial Google do n8n deixam de ser necessários para o atendimento.

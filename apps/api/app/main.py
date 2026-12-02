@@ -35,6 +35,7 @@ from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dedupe.router import router as dedupe_router
 from app.modules.followups.router import router as followups_router
 from app.modules.forms.router import router as forms_router
+from app.modules.google.router import router as google_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
 from app.modules.leads.router import router as leads_router
@@ -173,6 +174,7 @@ def create_app() -> FastAPI:
         catalog_router,
         conversations_router,
         followups_router,
+        google_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

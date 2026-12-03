@@ -538,3 +538,14 @@ lista de clientes continuam só da casa.
 só números da Meta da conta).
 **Por quê:** o cliente acompanha sem login e sem acesso ao CRM; trocar o token corta o acesso.
 
+## ADR-058 — Prévia do anúncio desenhada pelo CRM; a da Meta vira conferência opcional
+
+**Decisão:** o assistente mostra uma prévia própria (`AdPreview.vue`: feed do Facebook e do
+Instagram, Stories, Reels), montada na hora com os dados do formulário e as fotos da Página/IG
+servidas pelo CRM (`GET /marketing/meta/avatar/{kind}`, cache de 6 h). A prévia oficial
+(`generatepreviews`) continua na revisão: pedida em paralelo, com cache de 10 min por criativo, e
+o back-end devolve só a URL do iframe do facebook.com (validada), com o link "Abrir no Facebook".
+**Por quê:** o iframe da Meta carrega as imagens do fbcdn, que navegadores com proteção contra
+rastreamento bloqueiam dentro de outro site; além disso cada prévia custa chamadas à Meta e
+segundos de espera. A prévia local é instantânea e sempre carrega.
+

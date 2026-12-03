@@ -7,7 +7,10 @@
  * 3. Público (cidades, idade, gênero, interesses, públicos de remarketing)
  * 4. Posicionamentos e orçamento
  * 5. Anúncio (imagem, carrossel, vídeo ou publicação existente)
- * 6. Revisão e prévia oficial da Meta
+ * 6. Revisão
+ *
+ * A prévia do anúncio (AdPreview) é desenhada pelo CRM e atualiza enquanto a pessoa digita.
+ * A prévia oficial da Meta continua na revisão, como conferência opcional.
  *
  * O catálogo vem do back-end (GET /marketing/goals), então a tela nunca oferece algo que a API
  * não sabe criar. Tudo nasce PAUSADO: nada é cobrado até clicar em "Ativar".
@@ -33,9 +36,11 @@ import BaseTextarea from '@/components/ui/BaseTextarea.vue'
 import MoneyInput from '@/components/ui/MoneyInput.vue'
 import SlideOver from '@/components/ui/SlideOver.vue'
 import { useToast } from '@/composables/useToast'
+import AdPreviewPanel from '@/features/marketing/AdPreviewPanel.vue'
 import ImagePicker from '@/features/marketing/ImagePicker.vue'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatBRL } from '@/lib/format'
+import { useUiStore } from '@/stores/ui'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -372,17 +377,21 @@ const stepError = computed(() => {
   return ''
 })
 
+// Prévia oficial da Meta: o back-end devolve só o endereço do iframe do facebook.com.
 const previews = ref([])
+const previewedBody = ref('')
 const preview = useMutation({
-  mutationFn: () => marketingApi.preview(body()),
+  mutationFn: () => {
+    previewedBody.value = JSON.stringify(body())
+    return marketingApi.preview(body())
+  },
   onSuccess: (data) => (previews.value = data),
   onError: (err) => toast.error(errorMessage(err)),
 })
-// A Meta devolve um <iframe>; usamos só o endereço dele num iframe nosso (sem v-html).
-function iframeSrc(html) {
-  const m = /src="([^"]+)"/.exec(html ?? '')
-  return m ? m[1].replaceAll('&amp;', '&') : null
-}
+// Mudou algo depois de gerar? A oficial fica desatualizada (a do CRM acompanha sozinha).
+const previewsStale = computed(
+  () => previews.value.length > 0 && previewedBody.value !== JSON.stringify(body()),
+)
 const create = useMutation({
   mutationFn: () => marketingApi.createCampaign(body()),
   onSuccess: (campaign) => {
@@ -401,6 +410,72 @@ const optimizationLabel = computed(
       (o) => o.key === (form.optimization || goal.value.optimizations[0].key),
     )?.label ?? '',
 )
+// --- Prévia desenhada pelo CRM ---
+const ui = useUiStore()
+const DESTINATIONS = {
+  WHATSAPP: 'WhatsApp',
+  MESSENGER: 'Messenger',
+  INSTAGRAM_DIRECT: 'Instagram Direct',
+  INSTAGRAM_PROFILE: 'Instagram',
+  PHONE_CALL: 'Ligação',
+  ON_PAGE: 'Facebook',
+}
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return ''
+  }
+}
+const selectedPost = computed(() => (posts.data.value ?? []).find((p) => p.id === form.post_id))
+const adPreview = computed(() => {
+  const conn = connection.data.value ?? {}
+  const g = goal.value
+  // Mesmo botão que o back-end monta (campaigns.call_to_action): fixo pelo objetivo, escolhido
+  // pela pessoa nos objetivos com link, ou "Saiba mais".
+  const usesLinkCta = needs.value.has('link') && g?.cta !== null
+  const ctaKey = isBoost.value
+    ? null
+    : (g?.fixed_cta ?? (usesLinkCta ? form.cta : g?.cta) ?? 'LEARN_MORE')
+  const media = isBoost.value
+    ? (selectedPost.value?.media ?? [])
+    : form.format === 'video'
+      ? form.media.slice(0, 1)
+      : form.media
+  let destination = DESTINATIONS[g?.destination_type] ?? ''
+  if (form.goal === 'leads') destination = 'Formulário'
+  else if (needs.value.has('app')) destination = hostOf(form.app_store_url)
+  else if (!destination) destination = hostOf(form.link)
+  return {
+    pageName: conn.page_name ?? '',
+    igUsername: conn.ig_username ?? '',
+    pageAvatar: conn.page_id ? marketingApi.avatarUrl('page', ui.marketingAccountId) : '',
+    igAvatar: conn.ig_user_id ? marketingApi.avatarUrl('instagram', ui.marketingAccountId) : '',
+    text: isBoost.value ? (selectedPost.value?.caption ?? '') : form.primary_text,
+    headline: isBoost.value ? '' : form.headline,
+    description: isBoost.value ? '' : form.description,
+    destination,
+    ctaLabel: ctaKey ? (catalog.data.value?.cta_labels?.[ctaKey] ?? '') : '',
+    media: media.map((m) => ({ url: m.url, kind: m.kind, width: m.width, height: m.height })),
+    cover: form.format === 'video' ? (form.cover[0]?.url ?? '') : '',
+    pageLike: g?.fixed_cta === 'LIKE_PAGE',
+  }
+})
+const previewPlacements = computed(() => {
+  const plats =
+    fixedPlatforms.value ??
+    (form.placement_mode === 'auto' ? ['facebook', 'instagram'] : chosenPlacements.value)
+  const out = []
+  if (plats.includes('facebook')) out.push({ key: 'facebook_feed', label: 'Feed do Facebook' })
+  if (plats.includes('instagram')) {
+    out.push({ key: 'instagram_feed', label: 'Feed do Instagram' })
+    out.push({ key: 'instagram_story', label: 'Stories' })
+    if (form.format === 'video') out.push({ key: 'instagram_reels', label: 'Reels' })
+  }
+  if (!out.length) out.push({ key: 'facebook_feed', label: 'Feed do Facebook' })
+  return out
+})
+
 const placementSummary = computed(() =>
   fixedPlatforms.value
     ? fixedPlatforms.value.map(placementLabel).join(', ')
@@ -411,7 +486,12 @@ const placementSummary = computed(() =>
 </script>
 
 <template>
-  <SlideOver :open="open" title="Nova campanha" width="max-w-3xl" @close="emit('close')">
+  <SlideOver
+    :open="open"
+    title="Nova campanha"
+    :width="step >= 4 ? 'max-w-5xl' : 'max-w-3xl'"
+    @close="emit('close')"
+  >
     <div class="flex min-h-full flex-col">
       <div class="flex-1 p-5">
         <ol class="mb-6 flex flex-wrap gap-2 text-xs" aria-label="Etapas">
@@ -850,108 +930,124 @@ const placementSummary = computed(() =>
         </section>
 
         <!-- 5. Anúncio -->
-        <section v-else-if="step === 4 && isBoost" class="space-y-4">
-          <BaseSelect
-            v-model="form.post_id"
-            label="Publicação da Página"
-            :options="postOptions"
-            placeholder="Escolha"
-          />
-          <p class="text-xs text-muted">
-            Aparecem as publicações feitas pelo CRM no Facebook (Marketing › Publicações). O anúncio
-            usa o post como está, com as curtidas e comentários que ele já tem.
-          </p>
-        </section>
-        <section v-else-if="step === 4" class="space-y-4">
-          <fieldset>
-            <legend class="mb-2 text-[13px] text-muted">Formato</legend>
-            <div class="flex flex-wrap gap-4 text-sm">
-              <label v-if="!needs.has('video')" class="flex items-center gap-2">
-                <input
-                  v-model="form.format"
-                  type="radio"
-                  value="single"
-                  @change="form.media = []"
-                />
-                Imagem única
-              </label>
-              <label v-if="!needs.has('video')" class="flex items-center gap-2">
-                <input
-                  v-model="form.format"
-                  type="radio"
-                  value="carousel"
-                  @change="form.media = []"
-                />
-                Carrossel
-              </label>
-              <label class="flex items-center gap-2">
-                <input v-model="form.format" type="radio" value="video" @change="form.media = []" />
-                Vídeo
-              </label>
-            </div>
-          </fieldset>
-          <ImagePicker
-            v-if="form.format === 'single'"
-            v-model="form.media"
-            :max="1"
-            label="Imagem (1080×1080 funciona em todos os posicionamentos)"
-          />
-          <ImagePicker
-            v-else-if="form.format === 'carousel'"
-            v-model="form.media"
-            :max="10"
-            label="Imagens do carrossel (2 a 10, na ordem dos cartões)"
-          />
-          <div v-else class="grid gap-4 sm:grid-cols-2">
-            <ImagePicker v-model="form.media" :max="1" video label="Vídeo (MP4/MOV, até 100 MB)" />
-            <ImagePicker v-model="form.cover" :max="1" label="Capa (opcional)" />
-          </div>
-          <p v-if="form.format === 'video'" class="-mt-2 text-xs text-muted">
-            Vertical 9:16 rende mais em Reels e Stories. Sem capa, a Meta usa um quadro do vídeo.
-          </p>
-          <BaseTextarea
-            v-model="form.primary_text"
-            label="Texto principal"
-            :rows="4"
-            maxlength="2000"
-            placeholder="Ex.: Seu site profissional em 7 dias, com formulário que manda o cliente direto para o seu WhatsApp."
-          />
-          <div class="grid gap-4 sm:grid-cols-2">
-            <BaseInput v-model="form.headline" label="Título (opcional)" maxlength="255" />
-            <BaseInput v-model="form.description" label="Descrição (opcional)" maxlength="255" />
-          </div>
-          <template v-if="needs.has('link')">
-            <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
-              <BaseInput
-                v-model="form.link"
-                label="Link de destino"
-                type="url"
-                placeholder="https://seusite.com.br/?utm_source=facebook&utm_id={{campaign.id}}"
-              />
-              <BaseSelect
-                v-if="goal?.cta !== null"
-                v-model="form.cta"
-                label="Botão"
-                :options="linkCtas"
-              />
-            </div>
-            <p class="text-xs text-muted">
-              Dica: inclua <code v-pre>utm_id={{ campaign.id }}</code> no link para o CRM ligar cada
-              lead do site a esta campanha.
-            </p>
-          </template>
-          <div v-if="needs.has('form')">
+        <section v-else-if="step === 4" class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div v-if="isBoost" class="space-y-4">
             <BaseSelect
-              v-model="form.lead_form_id"
-              label="Formulário de cadastro (criado na Página)"
-              :options="leadFormOptions"
+              v-model="form.post_id"
+              label="Publicação da Página"
+              :options="postOptions"
               placeholder="Escolha"
             />
-            <p class="mt-1.5 text-xs text-muted">
-              Os formulários são criados no Meta Business Suite. Os leads chegam ao CRM pelo webhook
-              do Lead Ads.
+            <p class="text-xs text-muted">
+              Aparecem as publicações feitas pelo CRM no Facebook (Marketing › Publicações). O
+              anúncio usa o post como está, com as curtidas e comentários que ele já tem.
             </p>
           </div>
+          <div v-else class="space-y-4">
+            <fieldset>
+              <legend class="mb-2 text-[13px] text-muted">Formato</legend>
+              <div class="flex flex-wrap gap-4 text-sm">
+                <label v-if="!needs.has('video')" class="flex items-center gap-2">
+                  <input
+                    v-model="form.format"
+                    type="radio"
+                    value="single"
+                    @change="form.media = []"
+                  />
+                  Imagem única
+                </label>
+                <label v-if="!needs.has('video')" class="flex items-center gap-2">
+                  <input
+                    v-model="form.format"
+                    type="radio"
+                    value="carousel"
+                    @change="form.media = []"
+                  />
+                  Carrossel
+                </label>
+                <label class="flex items-center gap-2">
+                  <input
+                    v-model="form.format"
+                    type="radio"
+                    value="video"
+                    @change="form.media = []"
+                  />
+                  Vídeo
+                </label>
+              </div>
+            </fieldset>
+            <ImagePicker
+              v-if="form.format === 'single'"
+              v-model="form.media"
+              :max="1"
+              label="Imagem (1080×1080 funciona em todos os posicionamentos)"
+            />
+            <ImagePicker
+              v-else-if="form.format === 'carousel'"
+              v-model="form.media"
+              :max="10"
+              label="Imagens do carrossel (2 a 10, na ordem dos cartões)"
+            />
+            <div v-else class="grid gap-4 sm:grid-cols-2">
+              <ImagePicker
+                v-model="form.media"
+                :max="1"
+                video
+                label="Vídeo (MP4/MOV, até 100 MB)"
+              />
+              <ImagePicker v-model="form.cover" :max="1" label="Capa (opcional)" />
+            </div>
+            <p v-if="form.format === 'video'" class="-mt-2 text-xs text-muted">
+              Vertical 9:16 rende mais em Reels e Stories. Sem capa, a Meta usa um quadro do vídeo.
+            </p>
+            <BaseTextarea
+              v-model="form.primary_text"
+              label="Texto principal"
+              :rows="4"
+              maxlength="2000"
+              placeholder="Ex.: Seu site profissional em 7 dias, com formulário que manda o cliente direto para o seu WhatsApp."
+            />
+            <div class="grid gap-4 sm:grid-cols-2">
+              <BaseInput v-model="form.headline" label="Título (opcional)" maxlength="255" />
+              <BaseInput v-model="form.description" label="Descrição (opcional)" maxlength="255" />
+            </div>
+            <template v-if="needs.has('link')">
+              <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
+                <BaseInput
+                  v-model="form.link"
+                  label="Link de destino"
+                  type="url"
+                  placeholder="https://seusite.com.br/?utm_source=facebook&utm_id={{campaign.id}}"
+                />
+                <BaseSelect
+                  v-if="goal?.cta !== null"
+                  v-model="form.cta"
+                  label="Botão"
+                  :options="linkCtas"
+                />
+              </div>
+              <p class="text-xs text-muted">
+                Dica: inclua <code v-pre>utm_id={{ campaign.id }}</code> no link para o CRM ligar
+                cada lead do site a esta campanha.
+              </p>
+            </template>
+            <div v-if="needs.has('form')">
+              <BaseSelect
+                v-model="form.lead_form_id"
+                label="Formulário de cadastro (criado na Página)"
+                :options="leadFormOptions"
+                placeholder="Escolha"
+              />
+              <p class="mt-1.5 text-xs text-muted">
+                Os formulários são criados no Meta Business Suite. Os leads chegam ao CRM pelo
+                webhook do Lead Ads.
+              </p>
+            </div>
+          </div>
+          <aside aria-label="Prévia do anúncio" class="space-y-2 lg:sticky lg:top-0 lg:self-start">
+            <p class="text-[13px] text-muted">Prévia</p>
+            <AdPreviewPanel :placements="previewPlacements" :ad="adPreview" />
+          </aside>
         </section>
 
         <!-- 6. Revisão -->
@@ -998,26 +1094,53 @@ const placementSummary = computed(() =>
               </dd>
             </div>
           </dl>
-          <BaseButton
-            variant="secondary"
-            :loading="preview.isPending.value"
-            @click="preview.mutate()"
-          >
-            Ver prévia da Meta
-          </BaseButton>
-          <div v-if="previews.length" class="grid gap-4 sm:grid-cols-2">
-            <figure v-for="p in previews" :key="p.format" class="space-y-1">
-              <figcaption class="text-xs text-muted">{{ p.label }}</figcaption>
-              <p v-if="p.error" class="text-sm text-danger-fg">{{ p.error }}</p>
-              <iframe
-                v-else-if="iframeSrc(p.html)"
-                :src="iframeSrc(p.html)"
-                :title="`Prévia: ${p.label}`"
-                class="h-[520px] w-full rounded-md border border-border"
-                sandbox="allow-scripts allow-same-origin"
-                loading="lazy"
-              />
-            </figure>
+          <div class="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
+            <div class="space-y-2">
+              <p class="text-[13px] text-muted">Prévia do anúncio</p>
+              <AdPreviewPanel :placements="previewPlacements" :ad="adPreview" />
+            </div>
+            <div class="space-y-3">
+              <div>
+                <p class="text-[13px] text-muted">Prévia oficial da Meta (opcional)</p>
+                <p class="mt-1 text-xs text-muted">
+                  A Meta monta o anúncio com o criativo real. Leva alguns segundos e as imagens vêm
+                  do Facebook: se o navegador bloquear conteúdo do Facebook em outros sites, use
+                  “Abrir no Facebook”.
+                </p>
+              </div>
+              <BaseButton
+                variant="secondary"
+                :loading="preview.isPending.value"
+                @click="preview.mutate()"
+              >
+                {{ previews.length ? 'Gerar de novo' : 'Ver prévia oficial da Meta' }}
+              </BaseButton>
+              <p v-if="previewsStale" class="text-xs text-warning-fg">
+                Você mudou o anúncio depois de gerar: a prévia oficial abaixo é da versão anterior.
+              </p>
+              <figure v-for="p in previews" :key="p.format" class="space-y-1">
+                <figcaption class="flex items-center justify-between text-xs text-muted">
+                  {{ p.label }}
+                  <a
+                    v-if="p.url"
+                    :href="p.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline-offset-2 hover:text-fg hover:underline"
+                    >Abrir no Facebook</a
+                  >
+                </figcaption>
+                <p v-if="p.error" class="text-sm text-danger-fg">{{ p.error }}</p>
+                <iframe
+                  v-else-if="p.url"
+                  :src="p.url"
+                  :title="`Prévia oficial: ${p.label}`"
+                  class="h-[560px] w-full rounded-md border border-border bg-white"
+                  sandbox="allow-scripts allow-same-origin allow-popups"
+                  loading="lazy"
+                />
+              </figure>
+            </div>
           </div>
           <p class="rounded-md bg-surface px-3 py-2 text-sm text-muted">
             A campanha será criada <strong class="font-medium text-fg">pausada</strong>: nada é

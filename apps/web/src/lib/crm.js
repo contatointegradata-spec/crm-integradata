@@ -214,6 +214,9 @@ export const marketingApi = {
   geo: (q) => api(`/marketing/geo${toQuery({ q })}`),
   leadForms: () => api('/marketing/lead-forms'),
   preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),
+  /** Foto da Página ou do Instagram, servida pelo CRM (`<img>` não manda o header da conta). */
+  avatarUrl: (kind, account) =>
+    `/api/v1/marketing/meta/avatar/${kind}${account ? `?account=${encodeURIComponent(account)}` : ''}`,
   createCampaign: (body) => api('/marketing/campaigns', { method: 'POST', body }),
   // Catálogo de objetivos (objetivo → local da conversão → meta de desempenho)
   goals: () => api('/marketing/goals'),

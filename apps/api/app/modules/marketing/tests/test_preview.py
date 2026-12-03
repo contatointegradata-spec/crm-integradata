@@ -42,7 +42,7 @@ async def test_catalog_exposes_cta_labels(logged_client: AsyncClient, meta: Fake
     data = (await logged_client.get("/api/v1/marketing/goals")).json()
     likes = next(g for g in data["goals"] if g["key"] == "page_likes")
     assert likes["fixed_cta"] == "LIKE_PAGE"
-    assert data["cta_labels"]["LIKE_PAGE"] == "Curtir Página"
+    assert data["cta_labels"]["LIKE_PAGE"] == "Seguir"
 
 
 async def test_preview_is_parallel_cached_and_per_format(

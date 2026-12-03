@@ -84,6 +84,15 @@ def translate_error(payload: dict[str, Any], http_status: int) -> MetaError:
             f"Falta permissão na Meta para esta ação: {user_msg}",
             meta,
         )
+    text = f"{user_msg} {err.get('message') or ''}".lower()
+    if "forma de pagamento" in text or "payment method" in text or "funding source" in text:
+        return MetaError(
+            402,
+            "billing_required",
+            "A conta de anúncios está sem forma de pagamento válida. Cadastre em "
+            "business.facebook.com > Cobranças e pagamentos e tente de novo.",
+            meta,
+        )
     if code == 100:
         return MetaError(422, "meta_invalid_param", f"A Meta recusou os dados: {user_msg}", meta)
     return MetaError(502, "meta_error", f"Erro da Meta: {user_msg}", meta)

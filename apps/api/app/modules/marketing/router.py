@@ -23,6 +23,7 @@ from app.modules.auth.models import User
 from app.modules.marketing import accounts as accounts_service
 from app.modules.marketing import accounts_router, avatars, service
 from app.modules.marketing import audiences as audiences_service
+from app.modules.marketing import billing as billing_service
 from app.modules.marketing import campaigns as campaigns_service
 from app.modules.marketing import capi as capi_service
 from app.modules.marketing import media as media_service
@@ -170,6 +171,17 @@ async def select_assets(
     )
     await db.commit()
     return _connection_out(conn, admin=True)
+
+
+@router.get("/meta/billing", summary="A conta de anúncios pode anunciar? (pagamento)")
+async def meta_billing(
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> dict[str, Any]:
+    conn = await service.get_connection(db)
+    if conn is None or not conn.ad_account_id:
+        return {"ok": True, "message": "", "billing_url": None}
+    async with service.client_for(conn) as client:
+        return await billing_service.check(client, conn.ad_account_id)
 
 
 @router.get("/meta/avatar/{kind}", summary="Foto da Página ou do Instagram (para prévias)")

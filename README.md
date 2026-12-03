@@ -197,6 +197,8 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
   webhooks de saída (HMAC + retentativas), n8n, formulários embutíveis, automações, relatórios, auditoria
 - [x] **Marketing (Meta):** dashboard com ROAS real, campanhas (assistente, pausar/ativar, orçamento), publicações FB/IG agendadas e Lead Ads ([guia](docs/meta.md))
 - [x] **Fase 4 — MCP e Busca de leads com IA** ([MCP](docs/mcp.md) · [busca de leads](docs/leads.md))
-- [ ] **Fase 5 — Endurecimento e deploy**
+- [x] **Fase 5 — Endurecimento e deploy:** cabeçalhos de segurança no Caddy, backup diário automático
+  (com cópia externa opcional via rclone), documentação dentro do CRM (menu **Documentação**, `G D`) e
+  campanhas da Meta de todos os objetivos de Página/Instagram pelo assistente
 
 Decisões de arquitetura: [docs/decisions.md](docs/decisions.md) · Briefing: [docs/briefing.md](docs/briefing.md)

@@ -124,13 +124,18 @@ gunzip -c infra/backups/crm-AAAAMMDD-HHMMSS.sql.gz \
   | docker compose exec -T postgres psql -U crm -d crm
 ```
 
-**Backup automático diário** (recomendado), no crontab do root (`crontab -e`):
+**Backup automático diário:** o `remote-deploy.sh` instala sozinho (e sem duplicar) esta linha no
+crontab do root a cada deploy. Para não instalar, `BACKUP_CRON=off` no `.env`.
 
 ```
 30 3 * * * cd /opt/crm-integradata && ./infra/backup.sh >> /var/log/crm-backup.log 2>&1
 ```
 
-> Os backups ficam na própria VPS. Na Fase 5 entra a cópia para fora (ex.: Google Drive / S3).
+- `BACKUP_KEEP` (padrão 14) define quantos backups ficam na VPS.
+- Cada arquivo passa por `gzip -t`; backup corrompido gera erro no log.
+- **Cópia para fora da VPS (recomendado):** instale o rclone (`curl https://rclone.org/install.sh | sudo bash`),
+  rode `rclone config` (ex.: remoto `gdrive` no Google Drive) e defina no `.env`
+  `BACKUP_RCLONE_REMOTE=gdrive:crm-backups`. O próximo backup já é copiado.
 
 ## Modo `external` (Nginx no host)
 

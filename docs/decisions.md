@@ -458,3 +458,27 @@ uma API Key com escopo `write` (`Authorization: Bearer crm_…`). Assim os fluxo
 credencial (Bearer) para a captura e para o resto da API (`/conversations`, `/services`, `/calendar`,
 `/followups`). A fonte continua sendo escolhida pelo `slug` e precisa existir e estar ativa. Chave
 inválida, revogada ou só de leitura recebe a mesma resposta 401 de um token errado.
+
+## ADR-048 — Assistente de campanhas com todos os objetivos de Página e Instagram
+**Data:** 2026-12-03 · **Status:** aceito
+
+O assistente passa de 4 para 9 objetivos: além de WhatsApp, cadastros, site e alcance, cria
+seguidores na Página (`PAGE_LIKES`), impulsionamento de publicação já feita pelo CRM
+(`POST_ENGAGEMENT` com `object_story_id`), Messenger, Direct do Instagram e visitas ao perfil.
+Objetivos de uma rede só fixam a plataforma. Vendas/conversões, apps e vídeo **não** entram: exigem
+pixel, catálogo ou app que a Integradata não usa hoje, e continuam no Gerenciador da Meta. Tudo segue
+nascendo pausado e com rollback se a Meta recusar uma etapa.
+
+## ADR-049 — Backup diário instalado pelo deploy e cópia externa por rclone
+**Data:** 2026-12-03 · **Status:** aceito
+
+Em vez de depender de alguém lembrar do `crontab -e`, o `remote-deploy.sh` instala de forma
+idempotente o cron das 03:30 (desligável com `BACKUP_CRON=off`). A cópia para fora da VPS usa o
+rclone, opcional por `BACKUP_RCLONE_REMOTE`, para não acoplar o CRM a um provedor (Drive, S3, B2...).
+
+## ADR-050 — Documentação dentro do CRM em Markdown versionado
+**Data:** 2026-12-03 · **Status:** aceito
+
+A página **Documentação** (`/documentacao`) lê arquivos `.md` do próprio front
+(`features/docs/content`), renderizados por um parser mínimo que escapa todo HTML. Sem CMS nem
+dependência nova: a documentação muda no mesmo commit da funcionalidade e sai no mesmo deploy.

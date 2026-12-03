@@ -1,5 +1,9 @@
 # Leads do WhatsApp no CRM (sem planilha)
 
+> Em produção desde 02/12/2026. Fluxos do n8n: **01** Prospecção (formulário), **02** Atendimento,
+> **05** Lead do site, **07** Follow-up do CRM, **08** Prospecção disparada pelo CRM e **99** Migração
+> (já executada: 4 leads + 3 serviços). Todos usam a credencial Bearer `crm-integradata`.
+
 O CRM é o único lugar dos leads. Os fluxos do n8n conversam com ele pela API
 (`Authorization: Bearer crm_...`, chave com escopo **write**, criada em Configurações › API Keys).
 

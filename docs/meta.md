@@ -78,13 +78,24 @@ Objetivos oferecidos (mapeados conforme a documentação da Meta v27.0):
 | Gerar cadastros (leads) | `OUTCOME_LEADS` | `LEAD_GENERATION` / `ON_AD` (+ Página) | Cadastre-se (formulário da Página) |
 | Levar pessoas ao site | `OUTCOME_TRAFFIC` | `LINK_CLICKS` / `WEBSITE` | Saiba mais, Fale conosco... |
 | Ser conhecido na região | `OUTCOME_AWARENESS` | `REACH` | Saiba mais |
+| Ganhar seguidores na Página | `OUTCOME_ENGAGEMENT` | `PAGE_LIKES` / `ON_PAGE` (só Facebook) | Curtir Página |
+| Impulsionar uma publicação | `OUTCOME_ENGAGEMENT` | `POST_ENGAGEMENT` / `ON_POST` (`object_story_id` do post já publicado) | — |
+| Mensagens no Messenger | `OUTCOME_ENGAGEMENT` | `CONVERSATIONS` / `MESSENGER` (só Facebook) | Enviar mensagem |
+| Mensagens no Direct do Instagram | `OUTCOME_ENGAGEMENT` | `CONVERSATIONS` / `INSTAGRAM_DIRECT` (só Instagram) | Enviar mensagem |
+| Visitas ao perfil do Instagram | `OUTCOME_TRAFFIC` | `VISIT_INSTAGRAM_PROFILE` / `INSTAGRAM_PROFILE` (só Instagram) | Ver perfil |
+
+Objetivos que dependem de pixel, catálogo, app ou vídeo (vendas, conversões no site, instalações,
+visualizações de vídeo) ficam no Gerenciador de Anúncios da Meta; as métricas deles aparecem no
+dashboard do CRM do mesmo jeito.
 
 Regras do CRM:
 - **Tudo nasce PAUSADO** (campanha, conjunto e anúncio). Nada é cobrado até clicar em **Ativar**.
 - Orçamento diário no conjunto, em centavos da moeda da conta (R$ 20,00 → `2000`), mínimo R$ 6,00.
 - Público: cidades com raio (busca oficial da Meta) ou Brasil; **Público Advantage+ ligado**
   (desde a v23 a Meta exige informar `advantage_audience`), com a idade como sugestão.
-- Facebook + Instagram juntos = posicionamentos Advantage+; só um = posicionamento manual.
+- Facebook + Instagram juntos = posicionamentos Advantage+; só um = posicionamento manual. Objetivos
+  de uma rede só (Página, Messenger, Direct, perfil) fixam a plataforma.
+- Com o Instagram vinculado, o anúncio sai com `instagram_user_id` (aparece como @ da empresa).
 - Se qualquer etapa falhar, o CRM apaga o que já criou e mostra a mensagem da Meta em português.
 - **Ver prévia da Meta** usa o `generatepreviews` oficial (feed do Facebook e do Instagram).
 - A Meta permite mudar o orçamento de um conjunto **4 vezes por hora**; o CRM avisa.

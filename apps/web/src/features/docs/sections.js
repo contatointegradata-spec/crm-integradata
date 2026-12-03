@@ -11,6 +11,7 @@ import {
   LifeBuoy,
   ListChecks,
   Megaphone,
+  Target,
   MessageCircle,
   Rocket,
   Server,
@@ -40,6 +41,12 @@ export const DOC_SECTIONS = [
     title: 'Meta: anúncios e posts',
     icon: Megaphone,
     source: md('11-meta'),
+  },
+  {
+    id: 'como-criar-campanhas',
+    title: 'Como criar campanhas',
+    icon: Target,
+    source: md('17-campanhas'),
   },
   { id: 'relatorios', title: 'Relatórios', icon: ChartColumn, source: md('12-relatorios') },
   {

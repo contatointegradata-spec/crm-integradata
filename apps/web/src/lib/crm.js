@@ -164,13 +164,32 @@ export const changePassword = (body) => api('/auth/password', { method: 'POST', 
 
 // --- Marketing (Meta) ---
 
+// Conta explícita (id ou 'house') para telas que mexem numa conta específica, como a conexão
+// da Integradata em Configurações. Sem ela, vale a conta escolhida no topo (lib/api.js).
+// O typeof evita que o contexto do TanStack Query (passado como 1º argumento) vire header.
+const acct = (account) =>
+  typeof account === 'string' && account ? { headers: { 'X-Marketing-Account': account } } : {}
+
 export const marketingApi = {
-  connection: () => api('/marketing/meta/connection'),
-  connect: (body) => api('/marketing/meta/connect', { method: 'POST', body }),
-  options: () => api('/marketing/meta/options'),
-  selectAssets: (body) => api('/marketing/meta/assets', { method: 'PUT', body }),
-  disconnect: () => api('/marketing/meta/connection', { method: 'DELETE' }),
-  sync: (days = 7) => api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST' }),
+  connection: (account) => api('/marketing/meta/connection', acct(account)),
+  connect: (body, account) =>
+    api('/marketing/meta/connect', { method: 'POST', body, ...acct(account) }),
+  options: (account) => api('/marketing/meta/options', acct(account)),
+  selectAssets: (body, account) =>
+    api('/marketing/meta/assets', { method: 'PUT', body, ...acct(account) }),
+  disconnect: (account) =>
+    api('/marketing/meta/connection', { method: 'DELETE', ...acct(account) }),
+  sync: (days = 7, account) =>
+    api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST', ...acct(account) }),
+  // Contas de marketing (Integradata + clientes de tráfego)
+  accounts: (params) => api(`/marketing/accounts${toQuery(params)}`),
+  createAccount: (body) => api('/marketing/accounts', { method: 'POST', body }),
+  updateAccount: (id, body) => api(`/marketing/accounts/${id}`, { method: 'PATCH', body }),
+  reportLink: (id) => api(`/marketing/accounts/${id}/report-link`),
+  createReportLink: (id) => api(`/marketing/accounts/${id}/report-link`, { method: 'POST' }),
+  revokeReportLink: (id) => api(`/marketing/accounts/${id}/report-link`, { method: 'DELETE' }),
+  reportPdfUrl: (id, params) => `/api/v1/marketing/accounts/${id}/report.pdf${toQuery(params)}`,
+  clientLeads: (id) => api(`/marketing/accounts/${id}/leads`),
   summary: (params) => api(`/marketing/summary${toQuery(params)}`),
   // Imagens e vídeos (vão em bytes; imagem vira JPEG, vídeo MP4/MOV vai como está)
   upload: (file) =>

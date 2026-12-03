@@ -26,6 +26,7 @@ import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import PostComposer from '@/features/marketing/PostComposer.vue'
+import { useMarketingAccounts } from '@/composables/useMarketingAccounts'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatDateTime } from '@/lib/format'
 
@@ -156,6 +157,8 @@ const calendar = computed(() => {
   })
 })
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+// Conta escolhida no topo (Integradata ou cliente de tráfego)
+const { connectRoute } = useMarketingAccounts()
 </script>
 
 <template>
@@ -183,7 +186,7 @@ const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
         description="Para publicar, conecte a Meta e escolha a Página (e o Instagram ligado a ela)."
       >
         <RouterLink
-          :to="{ name: 'settings', query: { secao: 'integracoes' } }"
+          :to="connectRoute"
           class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm text-white hover:bg-brand-hover"
         >
           Configurar

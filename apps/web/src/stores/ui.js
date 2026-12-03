@@ -1,8 +1,11 @@
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
+import { setMarketingAccount } from '@/lib/api'
+
 const SIDEBAR_KEY = 'crm.sidebarCollapsed'
 const PIPELINE_KEY = 'crm.pipelineId'
+const MARKETING_ACCOUNT_KEY = 'crm.marketingAccountId'
 
 // localStorage pode falhar (aba anônima, bloqueio): é só uma preferência, então ignoramos.
 function readBool(key) {
@@ -54,6 +57,17 @@ export const useUiStore = defineStore('ui', () => {
   watch(sidebarCollapsed, (v) => writeBool(SIDEBAR_KEY, v))
   watch(pipelineId, (v) => writeString(PIPELINE_KEY, v))
 
+  // Conta de marketing do seletor do topo (null = Integradata). Vai no header das chamadas.
+  const marketingAccountId = ref(readString(MARKETING_ACCOUNT_KEY))
+  watch(
+    marketingAccountId,
+    (v) => {
+      writeString(MARKETING_ACCOUNT_KEY, v)
+      setMarketingAccount(v)
+    },
+    { immediate: true },
+  )
+
   function toggleSidebar() {
     sidebarCollapsed.value = !sidebarCollapsed.value
   }
@@ -92,6 +106,7 @@ export const useUiStore = defineStore('ui', () => {
     createType,
     createDefaults,
     pipelineId,
+    marketingAccountId,
     openCreate,
     closeCreate,
     toggleSidebar,

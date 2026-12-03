@@ -18,6 +18,7 @@ import { useToast } from '@/composables/useToast'
 import CustomFieldValues from '@/features/custom-fields/CustomFieldValues.vue'
 import TagPicker from '@/features/tags/TagPicker.vue'
 import DealsPanel from '@/features/pipeline/DealsPanel.vue'
+import CompanyMarketingCard from '@/features/marketing/CompanyMarketingCard.vue'
 import TaskList from '@/features/tasks/TaskList.vue'
 import TimelineFeed from '@/features/timeline/TimelineFeed.vue'
 import { companiesApi, contactsApi, usersApi } from '@/lib/crm'
@@ -270,6 +271,7 @@ const asRef = () => ({ id: company.value.id, name: company.value.name })
           :value="company.notes"
           @save="(v) => patch({ notes: v })"
         />
+        <CompanyMarketingCard :company-id="company.id" />
         <p class="text-xs text-subtle">
           Criada {{ timeAgo(company.created_at) }} · atualizada {{ timeAgo(company.updated_at) }}
         </p>

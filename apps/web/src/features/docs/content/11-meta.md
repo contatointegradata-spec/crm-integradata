@@ -150,6 +150,29 @@ Instagram.
 - Publicadas mostram os links e as **métricas** de cada post.
 - Se um canal falhar e o outro não, a publicação fica "Publicada em parte" e dá para tentar de novo.
 
+### Clientes de tráfego
+
+Para gerenciar anúncios de clientes. **Só vira conta de marketing quem você adicionar**; os
+outros clientes continuam normais em Empresas.
+
+- **Adicionar:** na empresa, **Gerenciar marketing**, ou em
+  [Marketing › Clientes de tráfego](/marketing/clientes) › **Novo cliente**.
+- **Conectar:** peça ao cliente para compartilhar a conta de anúncios e a Página com o Business
+  Manager da Integradata, dê acesso a esses ativos ao seu System User e marque **Usar o mesmo
+  System User da Integradata**. Se o cliente tiver BM próprio, cole o token dele.
+- **Trocar de conta:** o seletor no topo das telas de Marketing (dashboard, campanhas,
+  publicações, públicos e pixel) mostra só os dados da conta escolhida.
+- **Separado da Integradata:** o funil do CRM (ROAS, Conversions API, lista de clientes) é só da
+  Integradata. Os leads do **Lead Ads** do cliente **não viram contatos** no CRM: ficam em
+  **Leads** na linha do cliente (com exportação CSV) e disparam o webhook
+  `marketing.client_lead`, que o n8n pode repassar ao cliente (WhatsApp, e-mail, planilha).
+- **Relatório:** **PDF** do período ou **link só leitura** para o cliente acompanhar (sem login;
+  `?days=7` a `90`). Trocar o link desativa o anterior.
+- **Alertas:** Meta não conectada, sem conta de anúncios, erro ou sincronização atrasada (mais de
+  6 h) e campanha ativa sem gasto há 2 dias.
+- **Gestão/mês:** soma dos contratos ativos da empresa no CRM.
+- **Arquivar** tira o cliente da lista e para a sincronização; os dados ficam guardados.
+
 ### Erros comuns
 
 | Mensagem                   | O que fazer                                                        |

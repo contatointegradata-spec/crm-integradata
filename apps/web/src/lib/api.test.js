@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, api, onUnauthorized, setCsrfToken } from './api'
+import { ApiError, api, onUnauthorized, setCsrfToken, setMarketingAccount } from './api'
 
 function mockFetch(status, body) {
   const fn = vi.fn().mockResolvedValue({
@@ -20,6 +20,18 @@ afterEach(() => {
 })
 
 describe('api', () => {
+  it('conta de marketing vai só nas rotas /marketing', async () => {
+    const fetch = mockFetch(200, {})
+    setMarketingAccount('acc-1')
+    await api('/marketing/summary')
+    await api('/contacts')
+    await api('/marketing/meta/connection', { headers: { 'X-Marketing-Account': 'house' } })
+    setMarketingAccount(null)
+    expect(fetch.mock.calls[0][1].headers['X-Marketing-Account']).toBe('acc-1')
+    expect(fetch.mock.calls[1][1].headers['X-Marketing-Account']).toBeUndefined()
+    expect(fetch.mock.calls[2][1].headers['X-Marketing-Account']).toBe('house')
+  })
+
   it('GET não envia CSRF e manda cookies', async () => {
     const fetch = mockFetch(200, { ok: true })
     await expect(api('/auth/me')).resolves.toEqual({ ok: true })

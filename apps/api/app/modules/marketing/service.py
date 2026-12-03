@@ -217,6 +217,10 @@ async def select_assets(
     async with client_for(conn, transport) as client:
         if ad_account_id:
             acc = await client.get(ad_account_id, {"fields": "id,name,currency,timezone_name"})
+            if conn.ad_account_id and conn.ad_account_id != acc["id"]:
+                # Pixel pertence à conta de anúncios: trocar de conta desliga a CAPI.
+                conn.pixel_id = conn.pixel_name = None
+                conn.capi_enabled = False
             conn.ad_account_id = acc["id"]
             conn.ad_account_name = acc.get("name")
             conn.currency = acc.get("currency")

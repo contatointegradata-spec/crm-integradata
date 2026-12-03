@@ -141,6 +141,10 @@ async def emit_event(db: AsyncSession, event: str, data: dict[str, Any]) -> int:
 
         await on_stage_changed(db, data)
     await enqueue(db, event, _jsonable(data))
+    # Conversions API da Meta: Lead / Lead qualificado / Compra (só grava na fila).
+    from app.modules.marketing.capi import on_event as capi_on_event
+
+    await capi_on_event(db, event, _jsonable(data))
     endpoints = [
         e
         for e in (

@@ -46,6 +46,21 @@ proxy_locations() {
         proxy_read_timeout 3600s;
     }
 
+    # Upload de imagens e vídeos dos anúncios (vídeo até MEDIA_VIDEO_MAX_MB no .env).
+    location = /api/v1/marketing/media {
+        client_max_body_size 120m;
+        proxy_request_buffering off;
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set \$integradata_crm http://${UPSTREAM}:80;
+        proxy_pass \$integradata_crm;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 300s;
+    }
+
     location / {
         resolver 127.0.0.11 valid=10s ipv6=off;
         set \$integradata_crm http://${UPSTREAM}:80;

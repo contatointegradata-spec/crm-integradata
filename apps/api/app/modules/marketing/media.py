@@ -1,4 +1,7 @@
-"""Imagens do CRM para publicações e anúncios.
+"""Imagens e vídeos do CRM para publicações e anúncios.
+
+Vídeos (MP4/MOV, só para anúncios) são gravados como vieram, sem conversão, em
+`{token}.mp4`, depois de conferir a assinatura do arquivo (caixa `ftyp` do formato MP4/QuickTime).
 
 Toda imagem é validada com o Pillow, convertida para JPEG (o Instagram só aceita JPEG),
 reduzida para no máximo 2048 px no lado maior (sem perder qualidade visível) e gravada em
@@ -7,6 +10,7 @@ reduzida para no máximo 2048 px no lado maior (sem perder qualidade visível) e
 
 import io
 import uuid
+from collections.abc import AsyncIterator
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -28,12 +32,16 @@ def media_dir() -> Path:
     return path
 
 
+def _ext(asset: MediaAsset) -> str:
+    return "mp4" if asset.kind == "video" else "jpg"
+
+
 def public_url(asset: MediaAsset) -> str:
-    return get_settings().public_url.rstrip("/") + f"/api/v1/media/{asset.token}.jpg"
+    return get_settings().public_url.rstrip("/") + f"/api/v1/media/{asset.token}.{_ext(asset)}"
 
 
 def file_path(asset: MediaAsset) -> Path:
-    return media_dir() / f"{asset.token}.jpg"
+    return media_dir() / f"{asset.token}.{_ext(asset)}"
 
 
 def to_jpeg(data: bytes) -> tuple[bytes, int, int]:
@@ -78,6 +86,54 @@ async def save_upload(
     return asset
 
 
+def is_video(head: bytes) -> bool:
+    """MP4 e MOV começam com uma caixa cujo tipo (bytes 4..8) é `ftyp`."""
+    return len(head) >= 12 and head[4:8] == b"ftyp"
+
+
+async def save_video(
+    db: AsyncSession, chunks: AsyncIterator[bytes], filename: str, user_id: uuid.UUID | None
+) -> MediaAsset:
+    """Grava o vídeo em disco aos pedaços (sem carregar tudo na memória)."""
+    limit = get_settings().media_video_max_mb * 1024 * 1024
+    asset = MediaAsset(
+        token=generate_token(24),
+        filename=(filename or "video.mp4")[:200],
+        kind="video",
+        width=0,
+        height=0,
+        size_bytes=0,
+        created_by_id=user_id,
+    )
+    path = file_path(asset)
+    size = 0
+    head = b""
+    try:
+        with path.open("wb") as out:
+            async for chunk in chunks:
+                if len(head) < 12:
+                    head += chunk[: 12 - len(head)]
+                size += len(chunk)
+                if size > limit:
+                    raise AppError(
+                        413, "file_too_large", f"Vídeo maior que {limit // 1024 // 1024} MB."
+                    )
+                out.write(chunk)
+        if size == 0:
+            raise AppError(422, "empty_file", "Arquivo vazio.")
+        if not is_video(head):
+            raise AppError(422, "invalid_video", "Envie um vídeo MP4 ou MOV válido.")
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+    asset.size_bytes = size
+    db.add(asset)
+    await db.flush()
+    return asset
+
+
 def instagram_ratio_ok(asset: MediaAsset) -> bool:
+    if asset.kind == "video":
+        return True  # a Meta confere a proporção do vídeo ao criar o anúncio
     ratio = asset.width / asset.height if asset.height else 0
     return IG_MIN_RATIO <= ratio <= IG_MAX_RATIO

@@ -41,6 +41,10 @@ async def _assets(db: AsyncSession, ids: list[str]) -> list[MediaAsset]:
             asset = None
         if asset is None:
             raise AppError(422, "invalid_media", "Imagem não encontrada. Envie de novo.")
+        if asset.kind != "image":
+            raise AppError(
+                422, "invalid_media", "Publicações aceitam só imagens (vídeo é para anúncios)."
+            )
         out.append(asset)
     return out
 

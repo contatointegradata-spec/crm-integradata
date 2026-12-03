@@ -20,16 +20,21 @@ from app.core.errors import AppError
 from app.modules.audit.service import record_audit
 from app.modules.auth.deps import get_current_user, require_session_admin
 from app.modules.auth.models import User
+from app.modules.marketing import audiences as audiences_service
 from app.modules.marketing import campaigns as campaigns_service
+from app.modules.marketing import capi as capi_service
 from app.modules.marketing import media as media_service
 from app.modules.marketing import posts as posts_service
 from app.modules.marketing import service
+from app.modules.marketing.goals import catalog as goals_catalog
 from app.modules.marketing.meta import client as meta_client
 from app.modules.marketing.models import MediaAsset, SocialPost
 from app.modules.marketing.schemas import (
     AdOut,
     AdSetOut,
     AssetsIn,
+    AudienceIn,
+    AudienceOut,
     BudgetIn,
     CampaignDetail,
     CampaignOut,
@@ -40,6 +45,9 @@ from app.modules.marketing.schemas import (
     MediaOut,
     OptionsOut,
     Permission,
+    PixelCreateIn,
+    PixelOut,
+    PixelSettingsIn,
     PostIn,
     PostOut,
     PostUpdate,
@@ -78,6 +86,9 @@ def _connection_out(conn: Any, *, admin: bool) -> ConnectionOut:
         ig_user_id=conn.ig_user_id,
         ig_username=conn.ig_username,
         leadgen_subscribed=conn.leadgen_subscribed,
+        pixel_id=conn.pixel_id,
+        pixel_name=conn.pixel_name,
+        capi_enabled=conn.capi_enabled,
         webhook_url=webhook_url(),
         verify_token=conn.verify_token if admin else None,
         last_sync_at=conn.last_sync_at,
@@ -245,13 +256,23 @@ def _media_out(asset: Any) -> MediaOut:
 async def upload_media(
     request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(get_current_user)
 ) -> MediaOut:
-    """Corpo = bytes da imagem (Content-Type image/*); nome no header `X-Filename`."""
-    if not request.headers.get("content-type", "").startswith("image/"):
-        raise AppError(415, "unsupported_media", "Envie uma imagem (JPG, PNG ou WebP).")
+    """Corpo = bytes do arquivo; nome no header `X-Filename`.
+
+    Imagem (Content-Type image/*): vira JPEG. Vídeo (video/mp4 ou video/quicktime): só para
+    anúncios, gravado como veio.
+    """
+    content_type = request.headers.get("content-type", "")
+    filename = unquote(request.headers.get("x-filename", ""))
+    if content_type in ("video/mp4", "video/quicktime"):
+        asset = await media_service.save_video(db, request.stream(), filename, user.id)
+        await db.commit()
+        return _media_out(asset)
+    if not content_type.startswith("image/"):
+        raise AppError(
+            415, "unsupported_media", "Envie uma imagem (JPG, PNG, WebP) ou um vídeo (MP4, MOV)."
+        )
     data = await request.body()
-    asset = await media_service.save_upload(
-        db, data, unquote(request.headers.get("x-filename", "imagem.jpg")), user.id
-    )
+    asset = await media_service.save_upload(db, data, filename or "imagem.jpg", user.id)
     await db.commit()
     return _media_out(asset)
 
@@ -350,17 +371,36 @@ async def lead_forms(
     return await campaigns_service.lead_forms(db)
 
 
-async def _wizard_asset(db: AsyncSession, data: CampaignWizardIn) -> Any:
-    if data.goal == "post_engagement":
-        return None  # turbinar: o anúncio é a própria publicação
-    asset = await db.get(MediaAsset, data.media_id) if data.media_id else None
-    if asset is None:
-        raise AppError(422, "invalid_media", "Escolha a imagem do anúncio.")
+async def _media(db: AsyncSession, media_id: uuid.UUID | None, kind: str | None = None) -> Any:
+    asset = await db.get(MediaAsset, media_id) if media_id else None
+    if asset is None or (kind and asset.kind != kind):
+        return None
     return asset
 
 
-async def _wizard_spec(db: AsyncSession, data: CampaignWizardIn) -> dict[str, Any]:
+async def _wizard_media(db: AsyncSession, data: CampaignWizardIn) -> dict[str, Any]:
+    """Arquivos do criativo: {"asset": imagem|vídeo, "cover": capa, "carousel": [imagens]}."""
+    if data.goal == "post_engagement":
+        return {}  # turbinar: o anúncio é a própria publicação
+    if data.media_ids:
+        carousel = [await _media(db, m, "image") for m in data.media_ids]
+        if any(a is None for a in carousel):
+            raise AppError(422, "invalid_media", "Uma das imagens do carrossel não foi encontrada.")
+        return {"carousel": carousel}
+    asset = await _media(db, data.media_id)
+    if asset is None:
+        raise AppError(422, "invalid_media", "Escolha a imagem ou o vídeo do anúncio.")
+    return {"asset": asset, "cover": await _media(db, data.cover_id, "image")}
+
+
+async def _wizard_spec(
+    db: AsyncSession, data: CampaignWizardIn, media: dict[str, Any]
+) -> dict[str, Any]:
     spec = data.spec()
+    asset = media.get("asset")
+    spec["_creative_kind"] = (
+        "carousel" if media.get("carousel") else (asset.kind if asset is not None else None)
+    )
     if data.goal == "post_engagement":
         post = await db.get(SocialPost, data.post_id) if data.post_id else None
         if post is None or not post.fb_post_id:
@@ -371,14 +411,29 @@ async def _wizard_spec(db: AsyncSession, data: CampaignWizardIn) -> dict[str, An
     return spec
 
 
+@router.get("/goals", summary="Catálogo de objetivos, metas de desempenho e posicionamentos")
+async def goal_catalog(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    return goals_catalog()
+
+
+@router.get("/interests", summary="Buscar interesses para o público detalhado")
+async def interest_search(
+    q: str = Query(min_length=2, max_length=80),
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    return await campaigns_service.search_interests(db, q)
+
+
 @router.post("/campaigns/preview", response_model=list[PreviewOut], summary="Prévia do anúncio")
 async def campaign_preview(
     data: CampaignWizardIn,
     db: AsyncSession = Depends(get_db),
     _: User = Depends(require_session_admin),
 ) -> list[PreviewOut]:
-    asset = await _wizard_asset(db, data)
-    previews = await campaigns_service.preview(db, await _wizard_spec(db, data), asset)
+    media = await _wizard_media(db, data)
+    spec = await _wizard_spec(db, data, media)
+    previews = await campaigns_service.preview(db, spec, media)
     await db.commit()  # guarda o hash da imagem na conta de anúncios
     return [PreviewOut(**p) for p in previews]
 
@@ -391,8 +446,9 @@ async def create_campaign(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_session_admin),
 ) -> CampaignOut:
-    asset = await _wizard_asset(db, data)
-    campaign = await campaigns_service.create_from_wizard(db, await _wizard_spec(db, data), asset)
+    media = await _wizard_media(db, data)
+    spec = await _wizard_spec(db, data, media)
+    campaign = await campaigns_service.create_from_wizard(db, spec, media)
     await record_audit(
         db,
         action="marketing.campaign_created",
@@ -402,12 +458,199 @@ async def create_campaign(
         changes={
             "name": campaign.name,
             "goal": data.goal,
-            "daily_budget": str(data.daily_budget),
+            "optimization": spec.get("optimization"),
+            "budget_type": data.budget_type,
+            "daily_budget": spec.get("daily_budget"),
+            "lifetime_budget": spec.get("lifetime_budget"),
             "external_id": campaign.external_id,
         },
     )
     await db.commit()
     return CampaignOut.model_validate(campaign)
+
+
+# --- Pixel e Conversions API ----------------------------------------------------------------
+
+
+async def _pixel_out(db: AsyncSession) -> PixelOut:
+    conn = await service.get_connection(db)
+    stats = await capi_service.stats(db)
+    if conn is None:
+        return PixelOut(**stats)
+    return PixelOut(
+        pixel_id=conn.pixel_id,
+        pixel_name=conn.pixel_name,
+        capi_enabled=conn.capi_enabled,
+        capi_test_code=conn.capi_test_code,
+        snippet=capi_service.snippet(conn.pixel_id) if conn.pixel_id else None,
+        **stats,
+    )
+
+
+@router.get("/pixel", response_model=PixelOut, summary="Pixel escolhido e fila da Conversions API")
+async def pixel_settings(
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> PixelOut:
+    return await _pixel_out(db)
+
+
+@router.get("/pixels", summary="Pixels da conta de anúncios")
+async def list_pixels(
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> list[dict[str, Any]]:
+    return await capi_service.list_pixels(db)
+
+
+@router.post("/pixels", response_model=PixelOut, status_code=201, summary="Criar pixel")
+async def create_pixel(
+    data: PixelCreateIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> PixelOut:
+    conn = await capi_service.create_pixel(db, data.name)
+    await record_audit(
+        db,
+        action="marketing.pixel_created",
+        actor=user,
+        entity_type="meta_connection",
+        entity_id=conn.id,
+        changes={"pixel_id": conn.pixel_id, "name": data.name},
+    )
+    await db.commit()
+    return await _pixel_out(db)
+
+
+@router.put("/pixel", response_model=PixelOut, summary="Escolher pixel e ligar a Conversions API")
+async def update_pixel(
+    data: PixelSettingsIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> PixelOut:
+    conn = await capi_service.update_settings(
+        db,
+        pixel_id=data.pixel_id,
+        pixel_name=data.pixel_name,
+        capi_enabled=data.capi_enabled,
+        capi_test_code=data.capi_test_code,
+    )
+    await record_audit(
+        db,
+        action="marketing.pixel_updated",
+        actor=user,
+        entity_type="meta_connection",
+        entity_id=conn.id,
+        changes={"pixel_id": conn.pixel_id, "capi_enabled": conn.capi_enabled},
+    )
+    await db.commit()
+    return await _pixel_out(db)
+
+
+@router.post("/pixel/test", summary="Enviar evento de teste para a Conversions API")
+async def pixel_test(
+    db: AsyncSession = Depends(get_db), _: User = Depends(require_session_admin)
+) -> dict[str, Any]:
+    return await capi_service.send_test_event(db)
+
+
+# --- Públicos ----------------------------------------------------------------------------------
+
+
+@router.get("/audiences", response_model=list[AudienceOut], summary="Públicos (espelho local)")
+async def list_audiences(
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> list[AudienceOut]:
+    return [AudienceOut.model_validate(a) for a in await audiences_service.list_audiences(db)]
+
+
+@router.get("/audiences/options", summary="Tipos de interação e períodos dos públicos")
+async def audience_options(_: User = Depends(get_current_user)) -> dict[str, Any]:
+    return audiences_service.options()
+
+
+@router.post("/audiences/sync", response_model=list[AudienceOut], summary="Sincronizar públicos")
+async def sync_audiences(
+    db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> list[AudienceOut]:
+    rows = await audiences_service.sync(db)
+    await db.commit()
+    return [AudienceOut.model_validate(a) for a in rows]
+
+
+@router.post("/audiences", response_model=AudienceOut, status_code=201, summary="Criar público")
+async def create_audience(
+    data: AudienceIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> AudienceOut:
+    if data.kind == "customer_list":
+        audience = await audiences_service.create_customer_list(
+            db, name=data.name, tag_id=data.tag_id
+        )
+    elif data.kind == "lookalike":
+        if not data.origin_id:
+            raise AppError(422, "origin_required", "Escolha o público de origem.")
+        audience = await audiences_service.create_lookalike(
+            db, name=data.name, origin_id=data.origin_id, ratio_pct=data.ratio_pct
+        )
+    else:
+        audience = await audiences_service.create_engagement(
+            db,
+            kind=data.kind,
+            name=data.name,
+            event=data.event or "",
+            retention_days=data.retention_days,
+            url_contains=data.url_contains,
+        )
+    await record_audit(
+        db,
+        action="marketing.audience_created",
+        actor=user,
+        entity_type="meta_audience",
+        entity_id=audience.id,
+        changes={"name": audience.name, "kind": audience.kind, "external_id": audience.external_id},
+    )
+    await db.commit()
+    return AudienceOut.model_validate(audience)
+
+
+@router.post(
+    "/audiences/{external_id}/upload",
+    response_model=AudienceOut,
+    summary="Reenviar os contatos do CRM para a lista",
+)
+async def upload_audience(
+    external_id: str,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(require_session_admin),
+) -> AudienceOut:
+    audience = await audiences_service.get_audience(db, external_id)
+    if audience.kind != "customer_list" or not audience.created_in_crm:
+        raise AppError(422, "not_customer_list", "Só listas de clientes criadas pelo CRM.")
+    await audiences_service.upload_customers(db, audience)
+    await db.commit()
+    return AudienceOut.model_validate(audience)
+
+
+@router.delete(
+    "/audiences/{external_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Excluir público"
+)
+async def delete_audience(
+    external_id: str,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> Response:
+    audience = await audiences_service.get_audience(db, external_id)
+    await record_audit(
+        db,
+        action="marketing.audience_deleted",
+        actor=user,
+        entity_type="meta_audience",
+        entity_id=audience.id,
+        changes={"name": audience.name},
+    )
+    await audiences_service.delete(db, audience)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 # --- Publicações ----------------------------------------------------------------------------
@@ -550,12 +793,15 @@ async def post_metrics(
 media_router = APIRouter(prefix="/media", tags=["marketing"])
 
 
-@media_router.get("/{token}.jpg", include_in_schema=False)
-async def public_media(token: str, db: AsyncSession = Depends(get_db)) -> Response:
+@media_router.get("/{token}.{ext}", include_in_schema=False)
+async def public_media(token: str, ext: str, db: AsyncSession = Depends(get_db)) -> Response:
     asset = await db.scalar(select(MediaAsset).where(MediaAsset.token == token))
-    path = media_service.file_path(asset) if asset else None
+    kind = {"jpg": "image", "mp4": "video"}.get(ext)
+    path = media_service.file_path(asset) if asset and asset.kind == kind else None
     if asset is None or path is None or not path.exists():
-        raise AppError(404, "not_found", "Imagem não encontrada.")
+        raise AppError(404, "not_found", "Arquivo não encontrado.")
     return FileResponse(
-        path, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"}
+        path,
+        media_type="video/mp4" if kind == "video" else "image/jpeg",
+        headers={"Cache-Control": "public, max-age=86400"},
     )

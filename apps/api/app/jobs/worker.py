@@ -13,6 +13,7 @@ Jobs:
   (tarefa atrasada, contrato a vencer).
 - `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
 - `publish_posts` (todo minuto): publicações agendadas no Facebook/Instagram.
+- `send_capi` (todo minuto): eventos da Conversions API (Lead, Lead qualificado, Compra).
 
 - `followups_due` (todo minuto): follow-ups vencidos viram o evento `followup.due` (n8n envia).
 - `followups_remarketing` (todo dia às 08:40): inicia as cadências de remarketing.
@@ -99,6 +100,18 @@ async def sync_meta(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
+async def send_capi(ctx: dict[str, Any]) -> dict[str, int]:
+    """A cada minuto: envia à Meta os eventos de conversão do CRM que estão na fila."""
+    from app.modules.marketing.capi import send_pending
+
+    async with get_sessionmaker()() as db:
+        result = await send_pending(db)
+        await db.commit()
+    if result:
+        logger.info("Conversions API", extra=result)
+    return result
+
+
 async def publish_posts(ctx: dict[str, Any]) -> dict[str, int]:
     """A cada minuto: publica no Facebook/Instagram o que foi agendado para agora."""
     from app.modules.marketing.posts import publish_due
@@ -147,6 +160,7 @@ class WorkerSettings:
         automation_schedule,
         sync_meta,
         publish_posts,
+        send_capi,
         followups_due,
         followups_remarketing,
     ]
@@ -156,6 +170,7 @@ class WorkerSettings:
         cron(deliver_webhooks, second=0),  # todo minuto
         cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
         cron(publish_posts, second=30),  # todo minuto (no segundo 30)
+        cron(send_capi, second=45),  # todo minuto (no segundo 45)
         cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
         cron(followups_due, second=15),  # todo minuto (o deliver_webhooks entrega no seguinte)
         cron(followups_remarketing, hour=11, minute=40),  # 08:40 em Brasília

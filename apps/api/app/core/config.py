@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     # Pasta das imagens enviadas pelo CRM (publicações e anúncios). No Docker: volume "media".
     media_dir: str = "./data/media"
     media_max_mb: int = 8
+    media_video_max_mb: int = 100
 
     # Fuso usado para "hoje", "atrasado" etc. (o servidor roda em UTC).
     app_timezone: str = "America/Sao_Paulo"

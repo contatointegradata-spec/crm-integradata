@@ -128,6 +128,7 @@ async def test_wizard_creates_everything_paused(logged_client: AsyncClient, meta
     assert '"radius":20' in adset["targeting"]
     creative = calls["act_111/adcreatives"]["object_story_spec"]
     assert '"WHATSAPP_MESSAGE"' in creative and '"image_hash":"HASH1"' in creative
+    assert '"instagram_user_id":"333"' in creative  # anúncio aparece como o perfil da empresa
     assert calls["act_111/ads"]["status"] == "PAUSED"
 
     detail = (await logged_client.get("/api/v1/marketing/campaigns/C9")).json()
@@ -135,6 +136,71 @@ async def test_wizard_creates_everything_paused(logged_client: AsyncClient, meta
     assert detail["adsets"][0]["daily_budget"] == "25.00"
     audit = (await logged_client.get("/api/v1/audit", params={"action": "marketing."})).json()
     assert "marketing.campaign_created" in [i["action"] for i in audit["items"]]
+
+
+async def test_wizard_page_likes_runs_on_facebook_only(
+    logged_client: AsyncClient, meta: FakeMeta
+) -> None:
+    _wizard_routes(meta)
+    media = await _upload(logged_client)
+    res = await logged_client.post(
+        "/api/v1/marketing/campaigns",
+        json={**WIZARD, "goal": "page_likes", "media_id": media["id"]},
+    )
+    assert res.status_code == 201, res.text
+    calls = {path: params for method, path, params in meta.calls if method == "POST"}
+    assert calls["act_111/campaigns"]["objective"] == "OUTCOME_ENGAGEMENT"
+    adset = calls["act_111/adsets"]
+    assert adset["optimization_goal"] == "PAGE_LIKES"
+    assert adset["destination_type"] == "ON_PAGE"
+    assert '"page_id":"222"' in adset["promoted_object"]
+    assert '"publisher_platforms":["facebook"]' in adset["targeting"]
+    creative = calls["act_111/adcreatives"]["object_story_spec"]
+    assert '"LIKE_PAGE"' in creative and '"page":"222"' in creative
+
+
+async def test_wizard_instagram_direct_runs_on_instagram_only(
+    logged_client: AsyncClient, meta: FakeMeta
+) -> None:
+    _wizard_routes(meta)
+    media = await _upload(logged_client)
+    res = await logged_client.post(
+        "/api/v1/marketing/campaigns",
+        json={**WIZARD, "goal": "instagram_direct", "media_id": media["id"]},
+    )
+    assert res.status_code == 201, res.text
+    calls = {path: params for method, path, params in meta.calls if method == "POST"}
+    adset = calls["act_111/adsets"]
+    assert adset["destination_type"] == "INSTAGRAM_DIRECT"
+    assert adset["optimization_goal"] == "CONVERSATIONS"
+    assert '"publisher_platforms":["instagram"]' in adset["targeting"]
+    creative = calls["act_111/adcreatives"]["object_story_spec"]
+    assert '"INSTAGRAM_MESSAGE"' in creative and '"instagram_user_id":"333"' in creative
+
+
+async def test_wizard_boosts_an_existing_post(
+    logged_client: AsyncClient, meta: FakeMeta, db: AsyncSession
+) -> None:
+    _wizard_routes(meta)
+    post = SocialPost(caption="Oi", channels=["facebook"], status="published", fb_post_id="222_77")
+    db.add(post)
+    await db.commit()
+    body = {k: v for k, v in WIZARD.items() if k != "primary_text"}
+    missing = await logged_client.post(
+        "/api/v1/marketing/campaigns", json={**body, "goal": "post_engagement"}
+    )
+    assert missing.json()["code"] == "post_required"
+    res = await logged_client.post(
+        "/api/v1/marketing/campaigns",
+        json={**body, "goal": "post_engagement", "post_id": str(post.id)},
+    )
+    assert res.status_code == 201, res.text
+    calls = {path: params for method, path, params in meta.calls if method == "POST"}
+    assert "act_111/adimages" not in calls  # sem imagem nova
+    assert calls["act_111/adsets"]["optimization_goal"] == "POST_ENGAGEMENT"
+    assert calls["act_111/adsets"]["destination_type"] == "ON_POST"
+    creative = calls["act_111/adcreatives"]
+    assert creative["object_story_id"] == "222_77" and "object_story_spec" not in creative
 
 
 async def test_wizard_rolls_back_on_failure(logged_client: AsyncClient, meta: FakeMeta) -> None:
@@ -165,6 +231,8 @@ async def test_wizard_validation(logged_client: AsyncClient, meta: FakeMeta) -> 
         "/api/v1/marketing/campaigns", json={**WIZARD, "goal": "leads", "media_id": media["id"]}
     )
     assert no_form.json()["code"] == "form_required"
+    no_image = await logged_client.post("/api/v1/marketing/campaigns", json=WIZARD)
+    assert no_image.json()["code"] == "invalid_media"
 
 
 async def test_pause_activate_and_budget(logged_client: AsyncClient, meta: FakeMeta) -> None:

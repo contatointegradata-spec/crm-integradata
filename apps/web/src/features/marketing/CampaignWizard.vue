@@ -5,7 +5,19 @@
  * CRM (ou no Gerenciador), é só clicar em "Ativar".
  */
 import { useMutation, useQuery } from '@tanstack/vue-query'
-import { Globe, MapPin, MessageCircle, Megaphone, UserPlus, X } from 'lucide-vue-next'
+import {
+  AtSign,
+  Flame,
+  Globe,
+  Instagram,
+  MapPin,
+  MessageCircle,
+  MessagesSquare,
+  Megaphone,
+  ThumbsUp,
+  UserPlus,
+  X,
+} from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
@@ -49,7 +61,47 @@ const GOALS = [
     title: 'Ser conhecido na região',
     text: 'Alcançar o máximo de pessoas pelo menor custo.',
   },
+  {
+    key: 'page_likes',
+    icon: ThumbsUp,
+    title: 'Ganhar seguidores na Página',
+    text: 'Curtidas na Página do Facebook. Bom para Página nova ganhar prova social.',
+  },
+  {
+    key: 'post_engagement',
+    icon: Flame,
+    title: 'Turbinar uma publicação',
+    text: 'Mais curtidas, comentários e compartilhamentos num post que já está na Página.',
+  },
+  {
+    key: 'messenger',
+    icon: MessagesSquare,
+    title: 'Receber mensagens no Messenger',
+    text: 'O anúncio abre uma conversa no Messenger da Página (só Facebook).',
+  },
+  {
+    key: 'instagram_direct',
+    icon: AtSign,
+    title: 'Receber mensagens no Direct',
+    text: 'O anúncio abre uma conversa no Direct do Instagram (só Instagram).',
+  },
+  {
+    key: 'instagram_profile',
+    icon: Instagram,
+    title: 'Visitas ao perfil do Instagram',
+    text: 'Leva as pessoas ao seu perfil para seguir e ver o conteúdo (só Instagram).',
+  },
 ]
+// Objetivos que só existem num canal: o back-end força os mesmos posicionamentos.
+const FIXED_PLATFORMS = {
+  page_likes: ['facebook'],
+  messenger: ['facebook'],
+  instagram_direct: ['instagram'],
+  instagram_profile: ['instagram'],
+}
+const PLATFORM_LABEL = { facebook: 'Facebook', instagram: 'Instagram' }
+const fixedPlatforms = computed(() => FIXED_PLATFORMS[form.goal] ?? null)
+const isBoost = computed(() => form.goal === 'post_engagement')
 const CTAS = [
   { value: 'LEARN_MORE', label: 'Saiba mais' },
   { value: 'CONTACT_US', label: 'Fale conosco' },
@@ -82,6 +134,7 @@ function reset() {
     link: '',
     cta: 'LEARN_MORE',
     lead_form_id: null,
+    post_id: null,
   })
 }
 watch(
@@ -121,6 +174,23 @@ const leadForms = useQuery({
   queryFn: marketingApi.leadForms,
   enabled: () => props.open && form.goal === 'leads',
 })
+// Publicações já feitas na Página (para turbinar)
+const posts = useQuery({
+  queryKey: ['marketing', 'posts', { status: 'published' }],
+  queryFn: () => marketingApi.posts({ status: 'published' }),
+  enabled: () => props.open && isBoost.value,
+})
+const postOptions = computed(() =>
+  (posts.data.value ?? [])
+    .filter((p) => p.permalinks?.facebook)
+    .map((p) => ({
+      value: p.id,
+      label: `${new Date(p.published_at ?? p.created_at).toLocaleDateString('pt-BR')} · ${
+        p.caption.slice(0, 70) || '(sem texto)'
+      }`,
+    })),
+)
+
 const leadFormOptions = computed(() =>
   (leadForms.data.value ?? []).map((f) => ({ value: f.id, label: f.name })),
 )
@@ -140,11 +210,14 @@ function body() {
     cities: form.cities,
     age_min: Number(form.age_min),
     age_max: Number(form.age_max),
-    platforms: [form.facebook && 'facebook', form.instagram && 'instagram'].filter(Boolean),
+    platforms:
+      fixedPlatforms.value ??
+      [form.facebook && 'facebook', form.instagram && 'instagram'].filter(Boolean),
     start_time: toIso(form.start),
     end_time: toIso(form.end),
-    media_id: form.media[0]?.id,
-    primary_text: form.primary_text,
+    media_id: isBoost.value ? null : form.media[0]?.id,
+    post_id: isBoost.value ? form.post_id : null,
+    primary_text: isBoost.value ? '' : form.primary_text,
     headline: form.headline || null,
     description: form.description || null,
     link: ['traffic', 'awareness'].includes(form.goal) ? form.link || null : null,
@@ -155,9 +228,11 @@ function body() {
 
 const stepError = computed(() => {
   if (step.value === 0 && form.name.trim().length < 3) return 'Dê um nome à campanha.'
-  if (step.value === 1 && !form.facebook && !form.instagram) return 'Escolha onde anunciar.'
+  if (step.value === 1 && !fixedPlatforms.value && !form.facebook && !form.instagram)
+    return 'Escolha onde anunciar.'
   if (step.value === 1 && Number(form.age_min) > Number(form.age_max)) return 'Idade inválida.'
   if (step.value === 2 && !(Number(form.daily_budget) >= 6)) return 'Mínimo de R$ 6,00 por dia.'
+  if (step.value === 3 && isBoost.value) return form.post_id ? '' : 'Escolha a publicação.'
   if (step.value === 3) {
     if (!form.media.length) return 'Escolha a imagem do anúncio.'
     if (!form.primary_text.trim()) return 'Escreva o texto do anúncio.'
@@ -317,7 +392,11 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
             A Meta usa a idade como sugestão (Público Advantage+) e pode ampliar para achar mais
             resultados.
           </p>
-          <fieldset>
+          <p v-if="fixedPlatforms" class="text-xs text-muted">
+            Este objetivo só existe no
+            {{ fixedPlatforms.map((x) => PLATFORM_LABEL[x]).join(' e ') }}: o anúncio roda só lá.
+          </p>
+          <fieldset v-else>
             <legend class="mb-2 text-[13px] text-muted">Onde anunciar</legend>
             <div class="flex gap-6">
               <BaseCheckbox v-model="form.facebook" label="Facebook" />
@@ -344,6 +423,18 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
         </section>
 
         <!-- 4. Anúncio -->
+        <section v-else-if="step === 3 && isBoost" class="space-y-4">
+          <BaseSelect
+            v-model="form.post_id"
+            label="Publicação da Página"
+            :options="postOptions"
+            placeholder="Escolha"
+          />
+          <p class="text-xs text-muted">
+            Aparecem as publicações feitas pelo CRM no Facebook (Marketing › Publicações). O anúncio
+            usa o post como está, com as curtidas e comentários que ele já tem.
+          </p>
+        </section>
         <section v-else-if="step === 3" class="space-y-4">
           <ImagePicker v-model="form.media" :max="1" label="Imagem (1080×1080 funciona em todos)" />
           <BaseTextarea
@@ -384,6 +475,18 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
               ao CRM pelo webhook do Lead Ads.
             </p>
           </div>
+          <p v-if="form.goal === 'page_likes'" class="text-xs text-muted">
+            O anúncio mostra o botão “Curtir Página”. Use uma imagem que apresente a empresa.
+          </p>
+          <p
+            v-if="['messenger', 'instagram_direct'].includes(form.goal)"
+            class="text-xs text-muted"
+          >
+            O botão “Enviar mensagem” abre a conversa. Responda pela Caixa de entrada da Meta.
+          </p>
+          <p v-if="form.goal === 'instagram_profile'" class="text-xs text-muted">
+            O anúncio leva ao perfil do Instagram ligado à Página.
+          </p>
           <p v-if="form.goal === 'whatsapp'" class="text-xs text-muted">
             O botão “Enviar mensagem” abre o WhatsApp conectado à Página.
           </p>

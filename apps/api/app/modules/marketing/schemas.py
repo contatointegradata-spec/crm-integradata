@@ -105,7 +105,17 @@ class SummaryOut(BaseModel):
 
 # --- M2: mídia, campanhas e publicações ---------------------------------------------------
 
-Goal = Literal["whatsapp", "leads", "traffic", "awareness"]
+Goal = Literal[
+    "whatsapp",
+    "leads",
+    "traffic",
+    "awareness",
+    "page_likes",
+    "messenger",
+    "instagram_direct",
+    "instagram_profile",
+    "post_engagement",
+]
 Platform = Literal["facebook", "instagram"]
 BOTH_PLATFORMS: tuple[Platform, Platform] = ("facebook", "instagram")
 Cta = Literal["LEARN_MORE", "SIGN_UP", "CONTACT_US", "GET_QUOTE", "SHOP_NOW", "BOOK_TRAVEL"]
@@ -138,8 +148,10 @@ class CampaignWizardIn(BaseModel):
     platforms: list[Platform] = Field(default_factory=lambda: list(BOTH_PLATFORMS), min_length=1)
     start_time: datetime | None = None
     end_time: datetime | None = None
-    media_id: uuid.UUID
-    primary_text: str = Field(min_length=1, max_length=2000)
+    # Imagem e texto: obrigatórios, exceto ao turbinar (usa a publicação existente, `post_id`).
+    media_id: uuid.UUID | None = None
+    post_id: uuid.UUID | None = None
+    primary_text: str = Field(default="", max_length=2000)
     headline: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=255)
     link: AnyHttpUrl | None = None
@@ -147,7 +159,7 @@ class CampaignWizardIn(BaseModel):
     lead_form_id: str | None = Field(default=None, pattern=r"^\d+$")
 
     def spec(self) -> dict[str, Any]:
-        data = self.model_dump(mode="json", exclude={"media_id"})
+        data = self.model_dump(mode="json", exclude={"media_id", "post_id"})
         for key in ("start_time", "end_time"):
             if data.get(key) is None:
                 data.pop(key, None)

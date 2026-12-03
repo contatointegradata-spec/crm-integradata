@@ -351,10 +351,24 @@ async def lead_forms(
 
 
 async def _wizard_asset(db: AsyncSession, data: CampaignWizardIn) -> Any:
-    asset = await db.get(MediaAsset, data.media_id)
+    if data.goal == "post_engagement":
+        return None  # turbinar: o anúncio é a própria publicação
+    asset = await db.get(MediaAsset, data.media_id) if data.media_id else None
     if asset is None:
-        raise AppError(422, "invalid_media", "Imagem não encontrada. Envie de novo.")
+        raise AppError(422, "invalid_media", "Escolha a imagem do anúncio.")
     return asset
+
+
+async def _wizard_spec(db: AsyncSession, data: CampaignWizardIn) -> dict[str, Any]:
+    spec = data.spec()
+    if data.goal == "post_engagement":
+        post = await db.get(SocialPost, data.post_id) if data.post_id else None
+        if post is None or not post.fb_post_id:
+            raise AppError(
+                422, "post_required", "Escolha uma publicação já feita na Página do Facebook."
+            )
+        spec["object_story_id"] = post.fb_post_id
+    return spec
 
 
 @router.post("/campaigns/preview", response_model=list[PreviewOut], summary="Prévia do anúncio")
@@ -364,7 +378,7 @@ async def campaign_preview(
     _: User = Depends(require_session_admin),
 ) -> list[PreviewOut]:
     asset = await _wizard_asset(db, data)
-    previews = await campaigns_service.preview(db, data.spec(), asset)
+    previews = await campaigns_service.preview(db, await _wizard_spec(db, data), asset)
     await db.commit()  # guarda o hash da imagem na conta de anúncios
     return [PreviewOut(**p) for p in previews]
 
@@ -378,7 +392,7 @@ async def create_campaign(
     user: User = Depends(require_session_admin),
 ) -> CampaignOut:
     asset = await _wizard_asset(db, data)
-    campaign = await campaigns_service.create_from_wizard(db, data.spec(), asset)
+    campaign = await campaigns_service.create_from_wizard(db, await _wizard_spec(db, data), asset)
     await record_audit(
         db,
         action="marketing.campaign_created",

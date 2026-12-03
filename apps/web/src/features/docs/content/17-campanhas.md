@@ -9,7 +9,7 @@ até você clicar em **Ativar**.
 - Meta conectada em [Configurações › Integrações](/configuracoes?secao=integracoes), com a
   **conta de anúncios** e a **Página** escolhidas e todas as permissões com ✓.
 - **Forma de pagamento** cadastrada na conta de anúncios (business.facebook.com › Cobrança).
-  Sem ela a campanha fica "Falta pagamento".
+  Sem ela a Meta recusa a campanha (veja abaixo).
 - Instagram ligado à Página (se for anunciar no Instagram).
 - Para objetivos de **site**: pixel instalado e escolhido em
   [Marketing › Pixel e conversões](/marketing/pixel).
@@ -17,6 +17,24 @@ até você clicar em **Ativar**.
   WhatsApp).
 - Para **Formulário instantâneo**: o formulário criado no Meta Business Suite (Página ›
   Formulários de cadastro) e o webhook do Lead Ads configurado.
+
+### Forma de pagamento (obrigatória)
+
+Sem forma de pagamento a Meta recusa a campanha ("Atualize a forma de pagamento"). O CRM confere
+isso ao abrir o assistente e mostra o aviso com o link **Abrir Central de Cobranças**.
+
+1. Abra **business.facebook.com › Cobranças e pagamentos** (ou o link do aviso) e escolha a
+   **conta de anúncios** da Integradata.
+2. **Adicionar forma de pagamento**: cartão de crédito, **Pix** ou boleto.
+   - **Cartão**: cobrança automática quando o gasto atinge o limite ou no fim do mês. É o mais
+     simples para campanha contínua.
+   - **Pix/boleto** (pré-pago): você adiciona saldo antes (ex.: R$ 100) e a Meta desconta o gasto.
+     A campanha para quando o saldo acaba. Pix cai em minutos; boleto leva até 3 dias úteis.
+3. Confira os **dados fiscais** (CNPJ e endereço) pedidos pela Meta: sem eles a nota fiscal não sai.
+4. Volte ao CRM e clique em **Já cadastrei, verificar** no aviso.
+
+Se aparecer **pagamento pendente**, a Meta não conseguiu cobrar um valor: quite o saldo na mesma
+tela antes de criar campanhas novas.
 
 ### Os 6 passos
 
@@ -119,7 +137,7 @@ Abaixo, cada objetivo do assistente: para que serve, o que precisa e como config
 ### Engajamento › Seguidores da Página
 
 - **Para quê**: ganhar curtidas e seguidores na **Página do Facebook** (roda só no Facebook). O
-  botão é **Curtir Página**.
+  botão é **Seguir** (a Meta trocou o antigo "Curtir Página").
 - **Configuração recomendada**:
   - **Público da sua região e do seu cliente**: cidade + raio, interesses ligados ao negócio.
     Brasil inteiro traz seguidor barato, mas de gente que nunca vai comprar.

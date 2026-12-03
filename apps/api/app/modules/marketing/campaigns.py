@@ -36,6 +36,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import today_local
 from app.core.crypto import decrypt
 from app.core.errors import AppError
+from app.modules.marketing import billing
 from app.modules.marketing import media as media_service
 from app.modules.marketing.goals import (
     GOALS,
@@ -811,6 +812,8 @@ async def create_from_wizard(
     account = conn.ad_account_id
     created: list[str] = []
     async with client_for(conn, transport) as client:
+        # Antes de subir mídia e criar qualquer coisa: a conta pode anunciar?
+        await billing.require_ready(client, account or "")
         try:
             image_hash, extras = await upload_creative_media(client, conn, spec, media)
             campaign = await client.post(

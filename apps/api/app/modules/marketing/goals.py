@@ -135,7 +135,7 @@ CTA_LABELS: dict[str, str] = {
     "INSTAGRAM_MESSAGE": "Enviar mensagem",
     "VIEW_INSTAGRAM_PROFILE": "Ver perfil do Instagram",
     "CALL_NOW": "Ligar agora",
-    "LIKE_PAGE": "Curtir Página",
+    "LIKE_PAGE": "Seguir",  # a Meta trocou "Curtir Página" por "Seguir"
     "INSTALL_MOBILE_APP": "Instalar agora",
 }
 

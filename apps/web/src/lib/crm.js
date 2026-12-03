@@ -214,6 +214,8 @@ export const marketingApi = {
   geo: (q) => api(`/marketing/geo${toQuery({ q })}`),
   leadForms: () => api('/marketing/lead-forms'),
   preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),
+  /** A conta de anúncios pode anunciar? { ok, message, billing_url } */
+  billing: () => api('/marketing/meta/billing'),
   /** Foto da Página ou do Instagram, servida pelo CRM (`<img>` não manda o header da conta). */
   avatarUrl: (kind, account) =>
     `/api/v1/marketing/meta/avatar/${kind}${account ? `?account=${encodeURIComponent(account)}` : ''}`,

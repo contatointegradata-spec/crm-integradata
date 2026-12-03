@@ -64,9 +64,10 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   jobs `sync_meta` (hora) e `publish_posts` (minuto). Guia: `docs/meta.md`
 - [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`) e busca de
   leads por IA (`modules/leads`: Claude via SDK `anthropic` 2.x + Google Places, `docs/leads.md`)
-- [ ] Gestão de leads no CRM substituindo as planilhas do n8n + Google Agenda (em andamento):
-  funil `modules/conversations` (etapa Qualificado, `/conversations/*`, `/imports/leads-sheet`),
-  catálogo `modules/catalog`, cadências `modules/followups` (evento `followup.due`, jobs
-  `followups_due` e `followups_remarketing`), tela Leads › Follow-up, Google Agenda `modules/google`
-  (OAuth, `/calendar/availability`, `/calendar/meetings` com Meet). Guia: `docs/whatsapp-leads.md`
+- [x] Leads no CRM (sem planilhas do n8n): funil `modules/conversations` (etapa Qualificado,
+  `/conversations/*`, `/imports/leads-sheet`), catálogo `modules/catalog`, cadências
+  `modules/followups` (evento `followup.due`), Google Agenda `modules/google` (OAuth pelo botão,
+  `/calendar/availability`, `/calendar/meetings` com Meet), captura aceita API Key.
+  n8n: 01 prospecção, 02 atendimento, 05 site, 07 follow-up, 08 prospecção pelo CRM (automação
+  "Contato criado" + tag Prospectar), 99 migração. Guia: `docs/whatsapp-leads.md`
 - [ ] Fase 5: endurecimento e deploy

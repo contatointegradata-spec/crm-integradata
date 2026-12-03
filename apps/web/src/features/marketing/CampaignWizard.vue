@@ -278,6 +278,21 @@ const days = computed(() => {
   const d = (new Date(form.end) - new Date(form.start)) / 86400000
   return d > 0 ? Math.ceil(d) : null
 })
+// Horas entre o início (ou agora) e o fim. A Meta exige pelo menos 24 h com orçamento diário.
+const scheduleHours = computed(() => {
+  if (!form.end) return null
+  const start = form.start ? new Date(form.start) : new Date()
+  return (new Date(form.end) - start) / 3600000
+})
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
+// Facebook e Instagram não têm negrito: "**texto**" aparece com os asteriscos no anúncio.
+const hasMarkdown = computed(() => /\*\*[^*]+\*\*|__[^_]+__/.test(form.primary_text))
+function stripMarkdown() {
+  form.primary_text = form.primary_text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/__([^_]+)__/g, '$1')
+}
+
 const chosenPlacements = computed(() =>
   Object.entries(form.placements)
     .filter(([, on]) => on)
@@ -352,6 +367,11 @@ const stepError = computed(() => {
     }
     if (form.budget_type === 'daily' && !(Number(form.daily_budget) >= 6))
       return 'Mínimo de R$ 6,00 por dia.'
+    if (form.end && new Date(form.end) <= new Date()) return 'O fim precisa ser no futuro.'
+    if (scheduleHours.value !== null && scheduleHours.value <= 0)
+      return 'O fim precisa ser depois do início.'
+    if (form.budget_type === 'daily' && scheduleHours.value !== null && scheduleHours.value < 24)
+      return 'Com orçamento diário, a Meta exige pelo menos 24 horas no ar. Aumente o fim ou deixe em branco.'
     if (form.budget_type === 'lifetime') {
       if (!days.value) return 'Orçamento total precisa de início e fim.'
       if (Number(form.lifetime_budget) < 6 * days.value)
@@ -523,7 +543,15 @@ const placementSummary = computed(() =>
             maxlength="200"
           />
           <fieldset>
-            <legend class="mb-2 text-[13px] text-muted">Escolha um objetivo da campanha</legend>
+            <legend class="mb-2 flex w-full justify-between text-[13px] text-muted">
+              Escolha um objetivo da campanha
+              <RouterLink
+                to="/documentacao?secao=como-criar-campanhas"
+                target="_blank"
+                class="underline-offset-2 hover:text-fg hover:underline"
+                >Guia: qual objetivo usar?</RouterLink
+              >
+            </legend>
             <div class="grid gap-3 sm:grid-cols-2">
               <label
                 v-for="o in objectives"
@@ -912,13 +940,13 @@ const placementSummary = computed(() =>
                 ≈ {{ formatBRL(Number(form.daily_budget || 0) * 30) }} por mês se ficar ativa o mês
                 inteiro.
                 <template v-if="days">
-                  Neste período ({{ days }} dias): até
+                  Neste período ({{ plural(days, 'dia', 'dias') }}): até
                   {{ formatBRL(Number(form.daily_budget || 0) * days) }}.</template
                 >
               </template>
               <template v-else-if="days">
                 ≈ {{ formatBRL(Number(form.lifetime_budget || 0) / days) }} por dia em
-                {{ days }} dias.
+                {{ plural(days, 'dia', 'dias') }}.
               </template>
             </p>
             <MoneyInput v-model="form.cost_cap" label="Limite de custo por resultado (opcional)" />
@@ -1007,6 +1035,12 @@ const placementSummary = computed(() =>
               maxlength="2000"
               placeholder="Ex.: Seu site profissional em 7 dias, com formulário que manda o cliente direto para o seu WhatsApp."
             />
+            <p v-if="hasMarkdown" class="-mt-2 text-xs text-warning-fg">
+              Facebook e Instagram não têm negrito: os asteriscos (**) vão aparecer no anúncio.
+              <button type="button" class="underline underline-offset-2" @click="stripMarkdown">
+                Remover asteriscos
+              </button>
+            </p>
             <div class="grid gap-4 sm:grid-cols-2">
               <BaseInput v-model="form.headline" label="Título (opcional)" maxlength="255" />
               <BaseInput v-model="form.description" label="Descrição (opcional)" maxlength="255" />

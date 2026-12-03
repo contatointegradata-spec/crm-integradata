@@ -107,7 +107,7 @@ const save = useMutation({
     width="max-w-2xl"
     @close="emit('close')"
   >
-    <form class="max-h-[70vh] space-y-4 overflow-y-auto pr-1" @submit.prevent="save.mutate()">
+    <form class="space-y-4" @submit.prevent="save.mutate()">
       <BaseInput v-model="form.name" label="Nome" maxlength="100" required />
       <div class="grid gap-3 sm:grid-cols-2">
         <BaseSelect v-model="form.trigger" label="Quando começa" :options="toOptions(TRIGGERS)" />

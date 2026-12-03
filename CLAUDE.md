@@ -70,4 +70,7 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   `/calendar/availability`, `/calendar/meetings` com Meet), captura aceita API Key.
   n8n: 01 prospecção, 02 atendimento, 05 site, 07 follow-up, 08 prospecção pelo CRM (automação
   "Contato criado" + tag Prospectar), 99 migração. Guia: `docs/whatsapp-leads.md`
-- [ ] Fase 5: endurecimento e deploy
+- [x] Fase 5: endurecimento e deploy — headers no Caddy (XFO só no web, formulários embutíveis),
+  cron de backup instalado pelo `remote-deploy.sh` (+ rclone opcional), página `/documentacao`
+  (conteúdo em `apps/web/src/features/docs/content/*.md`, atualizar junto com cada feature),
+  assistente de campanhas com 9 objetivos (`marketing/campaigns.py` `GOALS`)

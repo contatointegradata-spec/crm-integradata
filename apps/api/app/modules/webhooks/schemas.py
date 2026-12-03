@@ -13,6 +13,7 @@ WebhookEvent = Literal[
     "opportunity.created",
     "opportunity.stage_changed",
     "followup.due",
+    "marketing.client_lead",
 ]
 
 

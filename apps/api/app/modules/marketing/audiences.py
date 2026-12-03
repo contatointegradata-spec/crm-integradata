@@ -29,9 +29,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import AppError
 from app.core.text import fold
 from app.modules.contacts.models import Contact
+from app.modules.marketing import accounts
 from app.modules.marketing.meta.client import MetaError
 from app.modules.marketing.models import MetaAudience, MetaConnection
-from app.modules.marketing.service import client_for, require_connection
+from app.modules.marketing.service import client_for, get_connection, require_connection
 from app.modules.tags.models import Tag
 
 PAGE_EVENTS = {
@@ -147,13 +148,28 @@ async def sync(
 
 
 async def list_audiences(db: AsyncSession) -> list[MetaAudience]:
+    """Públicos da conta de anúncios da conta de marketing atual."""
+    conn = await get_connection(db)
+    account = conn.ad_account_id if conn else None
     return list(
-        (await db.execute(select(MetaAudience).order_by(MetaAudience.created_at.desc()))).scalars()
+        (
+            await db.execute(
+                select(MetaAudience)
+                .where(MetaAudience.ad_account_id == account)
+                .order_by(MetaAudience.created_at.desc())
+            )
+        ).scalars()
     )
 
 
 async def get_audience(db: AsyncSession, external_id: str) -> MetaAudience:
-    row = await db.scalar(select(MetaAudience).where(MetaAudience.external_id == external_id))
+    conn = await get_connection(db)
+    row = await db.scalar(
+        select(MetaAudience).where(
+            MetaAudience.external_id == external_id,
+            MetaAudience.ad_account_id == (conn.ad_account_id if conn else None),
+        )
+    )
     if row is None:
         raise AppError(404, "not_found", "Público não encontrado (sincronize com a Meta).")
     return row
@@ -302,6 +318,9 @@ async def upload_customers(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> int:
     """Envia (ou reenvia) os contatos do CRM para a lista. A Meta junta os repetidos."""
+    await accounts.require_house(
+        db, "A lista de contatos do CRM só pode ir para a conta da Integradata."
+    )
     conn = await require_connection(db, ads=True)
     rows = await _customer_rows(db, (audience.source or {}).get("tag_id"))
     if not rows:
@@ -335,6 +354,9 @@ async def create_customer_list(
     tag_id: uuid.UUID | None,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> MetaAudience:
+    await accounts.require_house(
+        db, "A lista de contatos do CRM só pode ir para a conta da Integradata."
+    )
     conn = await require_connection(db, ads=True)
     tag_name = None
     if tag_id:

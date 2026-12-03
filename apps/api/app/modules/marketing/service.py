@@ -32,6 +32,7 @@ from app.core.money import q
 from app.core.security import generate_token
 from app.modules.capture import service as capture_service
 from app.modules.capture.models import CaptureEvent, CaptureSource
+from app.modules.marketing import accounts
 from app.modules.marketing.meta.client import MetaClient, MetaError
 from app.modules.marketing.models import (
     MetaAd,
@@ -118,7 +119,22 @@ def action_value(actions: list[dict[str, Any]] | None, kind: str) -> int:
 
 
 async def get_connection(db: AsyncSession) -> MetaConnection | None:
-    return await db.scalar(select(MetaConnection).order_by(MetaConnection.created_at).limit(1))
+    """Conexão da conta de marketing atual (header `X-Marketing-Account`; padrão: a casa)."""
+    account_id = await accounts.current_account_id(db)
+    return await db.scalar(select(MetaConnection).where(MetaConnection.account_id == account_id))
+
+
+async def house_connection(db: AsyncSession) -> MetaConnection | None:
+    """Conexão da Integradata, qualquer que seja a conta selecionada (CAPI, funil do CRM)."""
+    house = await accounts.house_account(db)
+    return await db.scalar(select(MetaConnection).where(MetaConnection.account_id == house.id))
+
+
+def campaign_ids(conn: MetaConnection | None) -> Any:
+    """Subconsulta com os ids das campanhas da conta de anúncios da conexão."""
+    return select(MetaCampaign.external_id).where(
+        MetaCampaign.ad_account_id == (conn.ad_account_id if conn else None)
+    )
 
 
 async def require_connection(db: AsyncSession, *, ads: bool = False) -> MetaConnection:
@@ -185,7 +201,11 @@ async def connect(
         found = await _discover(client)
     conn = await get_connection(db)
     if conn is None:
-        conn = MetaConnection(verify_token=generate_token(16), permissions=[])
+        conn = MetaConnection(
+            verify_token=generate_token(16),
+            permissions=[],
+            account_id=await accounts.current_account_id(db),
+        )
         db.add(conn)
     conn.access_token_enc = encrypt(token)
     conn.app_secret_enc = encrypt(app_secret) if app_secret else None
@@ -196,6 +216,19 @@ async def connect(
     await db.flush()
     await ensure_lead_source(db)
     return conn, found
+
+
+async def house_credentials(db: AsyncSession) -> tuple[str, str | None]:
+    """Token e App Secret da Integradata, para conectar um cliente com o mesmo System User.
+
+    Em agência, o cliente compartilha a conta de anúncios e a Página com o Business Manager da
+    Integradata; o System User de lá já enxerga os ativos do cliente.
+    """
+    house = await house_connection(db)
+    if house is None:
+        raise AppError(409, "meta_not_connected", "Conecte primeiro a Meta da Integradata.")
+    secret = decrypt(house.app_secret_enc) if house.app_secret_enc else None
+    return decrypt(house.access_token_enc), secret
 
 
 async def options(
@@ -430,17 +463,33 @@ def _opp_value(opp: Opportunity) -> Decimal:
 
 
 async def summary(db: AsyncSession, date_from: date, date_to: date) -> dict[str, Any]:
-    """Métricas da Meta no período + atribuição pelo CRM (leads, ganhos, CAC, ROAS)."""
+    """Métricas da Meta no período + atribuição pelo CRM (leads, ganhos, CAC, ROAS).
+
+    Na conta de um cliente só entram os números da Meta: o funil do CRM é da Integradata.
+    """
+    conn = await get_connection(db)
+    account = await accounts.current_account(db)
     rows = list(
         (
             await db.execute(
                 select(MetaInsightDaily).where(
-                    MetaInsightDaily.day >= date_from, MetaInsightDaily.day <= date_to
+                    MetaInsightDaily.day >= date_from,
+                    MetaInsightDaily.day <= date_to,
+                    MetaInsightDaily.campaign_external_id.in_(campaign_ids(conn)),
                 )
             )
         ).scalars()
     )
-    campaigns = {c.external_id: c for c in (await db.execute(select(MetaCampaign))).scalars()}
+    campaigns = {
+        c.external_id: c
+        for c in (
+            await db.execute(
+                select(MetaCampaign).where(
+                    MetaCampaign.ad_account_id == (conn.ad_account_id if conn else None)
+                )
+            )
+        ).scalars()
+    }
 
     def empty() -> dict[str, Any]:
         return {
@@ -467,16 +516,20 @@ async def summary(db: AsyncSession, date_from: date, date_to: date) -> dict[str,
     # Em UTC: ver a nota em dashboard/reports.py (_start).
     start = datetime.combine(date_from, time.min, tzinfo=tz).astimezone(UTC)
     end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz).astimezone(UTC)
-    events = list(
-        (
-            await db.execute(
-                select(CaptureEvent).where(
-                    CaptureEvent.created_at >= start,
-                    CaptureEvent.created_at < end,
-                    CaptureEvent.status.in_(("created", "updated")),
+    events = (
+        list(
+            (
+                await db.execute(
+                    select(CaptureEvent).where(
+                        CaptureEvent.created_at >= start,
+                        CaptureEvent.created_at < end,
+                        CaptureEvent.status.in_(("created", "updated")),
+                    )
                 )
-            )
-        ).scalars()
+            ).scalars()
+        )
+        if account.is_house
+        else []
     )
     names = {c.name.casefold(): ext for ext, c in campaigns.items()}
     crm_by_campaign: dict[str, set[uuid.UUID]] = defaultdict(set)
@@ -623,15 +676,40 @@ async def handle_leadgen(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> MetaLeadEvent:
-    """Baixa o lead na Meta e entrega para a captura. Idempotente pelo `leadgen_id`."""
+    """Baixa o lead na Meta e entrega para a captura. Idempotente pelo `leadgen_id`.
+
+    A conta é a dona da Página do lead (`page_id`). Lead de cliente não vira contato da
+    Integradata: fica guardado no evento (`data`) e sai no evento `marketing.client_lead`.
+    """
     leadgen_id = str(change.get("leadgen_id") or "")
     if not leadgen_id:
         raise AppError(400, "invalid_payload", "Webhook sem leadgen_id.")
+    page_id = str(change.get("page_id") or "")
+    owner = (
+        await db.scalar(select(MetaConnection).where(MetaConnection.page_id == page_id))
+        if page_id
+        else None
+    )
+    if owner is not None:
+        with accounts.use_account(owner.account_id):
+            return await _handle_leadgen(db, change, leadgen_id, transport=transport)
+    return await _handle_leadgen(db, change, leadgen_id, transport=transport)
+
+
+async def _handle_leadgen(
+    db: AsyncSession,
+    change: dict[str, Any],
+    leadgen_id: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None,
+) -> MetaLeadEvent:
+    account = await accounts.current_account(db)
     event = await db.scalar(select(MetaLeadEvent).where(MetaLeadEvent.leadgen_id == leadgen_id))
     if event is not None and event.status == "done":
         return event
     if event is None:
         event = MetaLeadEvent(
+            account_id=account.id,
             leadgen_id=leadgen_id,
             form_id=str(change.get("form_id") or "") or None,
             ad_id=str(change.get("ad_id") or "") or None,
@@ -651,6 +729,8 @@ async def handle_leadgen(
         raise
 
     event.campaign_external_id = lead.get("campaign_id")
+    if not account.is_house:
+        return await _client_lead(db, event, lead, account.id, account.name)
     source = await ensure_lead_source(db)
     payload = lead_payload(lead)
     event_id = event.id
@@ -665,5 +745,35 @@ async def handle_leadgen(
         return event
     event = await db.get(MetaLeadEvent, event_id) or event
     event.status, event.error, event.capture_event_id = "done", None, captured.id
+    await db.commit()
+    return event
+
+
+async def _client_lead(
+    db: AsyncSession,
+    event: MetaLeadEvent,
+    lead: dict[str, Any],
+    account_id: uuid.UUID,
+    account_name: str,
+) -> MetaLeadEvent:
+    """Lead de cliente: guarda os dados e avisa o n8n (para repassar ao cliente)."""
+    from app.modules.webhooks.service import emit_event
+
+    data = lead_payload(lead)
+    data["created_time"] = lead.get("created_time")
+    data["form_id"] = lead.get("form_id")
+    data["ad_id"] = lead.get("ad_id")
+    event.data = data
+    event.status, event.error = "done", None
+    await emit_event(
+        db,
+        "marketing.client_lead",
+        {
+            "account": {"id": str(account_id), "name": account_name},
+            "leadgen_id": event.leadgen_id,
+            "campaign_id": event.campaign_external_id,
+            "lead": data,
+        },
+    )
     await db.commit()
     return event

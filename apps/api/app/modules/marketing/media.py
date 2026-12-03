@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import generate_token
+from app.modules.marketing import accounts
 from app.modules.marketing.models import MediaAsset
 
 MAX_SIDE = 2048
@@ -79,6 +80,7 @@ async def save_upload(
         height=height,
         size_bytes=len(jpeg),
         created_by_id=user_id,
+        account_id=await accounts.current_account_id(db),
     )
     file_path(asset).write_bytes(jpeg)
     db.add(asset)
@@ -104,6 +106,7 @@ async def save_video(
         height=0,
         size_bytes=0,
         created_by_id=user_id,
+        account_id=await accounts.current_account_id(db),
     )
     path = file_path(asset)
     size = 0

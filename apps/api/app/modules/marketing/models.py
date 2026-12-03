@@ -29,10 +29,35 @@ from app.core.db import Base, JSONType, TimestampMixin, UUIDPkMixin
 from app.modules.opportunities.models import Money
 
 
+class MarketingAccount(UUIDPkMixin, TimestampMixin, Base):
+    """Conta de marketing: a da Integradata ("casa") ou a de um cliente de tráfego.
+
+    Cada conta tem a própria conexão com a Meta (conta de anúncios, Página, Instagram, pixel).
+    Só vira conta quem a equipe escolher ("Gerenciar marketing" na empresa): não é automático.
+    Integrações com o funil do CRM (Conversions API, lista de contatos, ROAS) só valem na casa.
+    """
+
+    __tablename__ = "marketing_accounts"
+
+    name: Mapped[str] = mapped_column(String(200))
+    is_house: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="SET NULL"), unique=True
+    )
+    # Link de relatório só leitura para o cliente (/api/v1/marketing/report/{token}).
+    report_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    notes: Mapped[str | None] = mapped_column(Text)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class MetaConnection(UUIDPkMixin, TimestampMixin, Base):
-    """Conexão única com a Meta (CRM de uma empresa só: uma linha)."""
+    """Conexão com a Meta de uma conta de marketing (uma por conta)."""
 
     __tablename__ = "meta_connections"
+
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("marketing_accounts.id", ondelete="CASCADE"), unique=True
+    )
 
     # Token do System User e App Secret, criptografados (app/core/crypto.py).
     access_token_enc: Mapped[str] = mapped_column(Text)
@@ -143,6 +168,10 @@ class MetaLeadEvent(UUIDPkMixin, TimestampMixin, Base):
 
     __tablename__ = "meta_lead_events"
 
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("marketing_accounts.id", ondelete="CASCADE"), index=True
+    )
+
     leadgen_id: Mapped[str] = mapped_column(String(40), unique=True)
     form_id: Mapped[str | None] = mapped_column(String(40))
     ad_id: Mapped[str | None] = mapped_column(String(40))
@@ -152,6 +181,8 @@ class MetaLeadEvent(UUIDPkMixin, TimestampMixin, Base):
     capture_event_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("capture_events.id", ondelete="SET NULL")
     )
+    # Lead de conta de cliente: não entra nos contatos da Integradata; fica aqui (nome, e-mail...).
+    data: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
 
 
 class MediaAsset(UUIDPkMixin, TimestampMixin, Base):
@@ -162,6 +193,10 @@ class MediaAsset(UUIDPkMixin, TimestampMixin, Base):
     """
 
     __tablename__ = "media_assets"
+
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("marketing_accounts.id", ondelete="CASCADE"), index=True
+    )
 
     token: Mapped[str] = mapped_column(String(64), unique=True)
     filename: Mapped[str] = mapped_column(String(200))  # nome original (só para exibir)
@@ -186,6 +221,10 @@ class SocialPost(UUIDPkMixin, TimestampMixin, Base):
     """Publicação orgânica para a Página do Facebook e/ou o Instagram (agora ou agendada)."""
 
     __tablename__ = "social_posts"
+
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("marketing_accounts.id", ondelete="CASCADE"), index=True
+    )
 
     caption: Mapped[str] = mapped_column(Text, default="")
     # Ordem das imagens (1 = foto; 2 a 10 = carrossel). IDs de MediaAsset.

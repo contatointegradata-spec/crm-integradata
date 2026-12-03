@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import decrypt
 from app.core.errors import AppError
+from app.modules.marketing import accounts
 from app.modules.marketing import media as media_service
 from app.modules.marketing.meta.client import MetaClient
 from app.modules.marketing.models import MediaAsset, MetaConnection, SocialPost
@@ -39,7 +40,10 @@ async def _assets(db: AsyncSession, ids: list[str]) -> list[MediaAsset]:
             asset = await db.get(MediaAsset, uuid.UUID(str(raw)))
         except ValueError:
             asset = None
-        if asset is None:
+        if asset is None or asset.account_id not in (
+            None,
+            await accounts.current_account_id(db),
+        ):
             raise AppError(422, "invalid_media", "Imagem não encontrada. Envie de novo.")
         if asset.kind != "image":
             raise AppError(
@@ -216,7 +220,8 @@ async def publish_due(db: AsyncSession, limit: int = 10) -> dict[str, int]:
     counts = {"published": 0, "partial": 0, "error": 0}
     for post in list((await db.execute(stmt)).scalars()):
         try:
-            await publish(db, post)
+            with accounts.use_account(post.account_id):  # publica na conta dona do post
+                await publish(db, post)
         except AppError as exc:  # sem conexão, por exemplo
             post.status, post.errors = "error", {"geral": exc.message}
         counts[post.status] = counts.get(post.status, 0) + 1

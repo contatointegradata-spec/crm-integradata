@@ -35,8 +35,9 @@ from app.core.errors import AppError
 from app.core.text import fold
 from app.modules.capture.models import CaptureEvent
 from app.modules.contacts.models import Contact
+from app.modules.marketing import accounts
 from app.modules.marketing.models import MetaCapiEvent, MetaConnection, MetaLeadEvent
-from app.modules.marketing.service import client_for, get_connection, require_connection
+from app.modules.marketing.service import client_for, house_connection, require_connection
 
 logger = logging.getLogger("app.marketing.capi")
 
@@ -113,6 +114,12 @@ async def update_settings(
     capi_test_code: str | None,
 ) -> MetaConnection:
     conn = await require_connection(db, ads=True)
+    if capi_enabled and not (await accounts.current_account(db)).is_house:
+        raise AppError(
+            409,
+            "house_only",
+            "A Conversions API do CRM só vale para a Integradata (o funil é dela).",
+        )
     conn.pixel_id = pixel_id or None
     conn.pixel_name = pixel_name if pixel_id else None
     conn.capi_enabled = bool(capi_enabled and pixel_id)
@@ -212,7 +219,7 @@ async def on_event(db: AsyncSession, event: str, data: dict[str, Any]) -> bool:
     mapped = _mapping(event, data)
     if mapped is None:
         return False
-    conn = await get_connection(db)
+    conn = await house_connection(db)  # o funil do CRM é da Integradata
     if conn is None or not conn.capi_enabled or not conn.pixel_id:
         return False
     event_name, key, custom = mapped
@@ -253,7 +260,7 @@ async def on_event(db: AsyncSession, event: str, data: dict[str, Any]) -> bool:
 async def send_pending(
     db: AsyncSession, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, int]:
-    conn = await get_connection(db)
+    conn = await house_connection(db)
     if conn is None or not conn.pixel_id:
         return {}
     now = datetime.now(UTC)
@@ -297,6 +304,7 @@ async def send_test_event(
     db: AsyncSession, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, Any]:
     """Evento de teste (aparece em Gerenciador de Eventos > Testar eventos)."""
+    await accounts.require_house(db, "A Conversions API do CRM só vale para a Integradata.")
     conn = await require_connection(db, ads=True)
     if not conn.pixel_id:
         raise AppError(409, "no_pixel", "Escolha o pixel primeiro.")

@@ -20,15 +20,16 @@ from app.core.errors import AppError
 from app.modules.audit.service import record_audit
 from app.modules.auth.deps import get_current_user, require_session_admin
 from app.modules.auth.models import User
+from app.modules.marketing import accounts as accounts_service
+from app.modules.marketing import accounts_router, service
 from app.modules.marketing import audiences as audiences_service
 from app.modules.marketing import campaigns as campaigns_service
 from app.modules.marketing import capi as capi_service
 from app.modules.marketing import media as media_service
 from app.modules.marketing import posts as posts_service
-from app.modules.marketing import service
 from app.modules.marketing.goals import catalog as goals_catalog
 from app.modules.marketing.meta import client as meta_client
-from app.modules.marketing.models import MediaAsset, SocialPost
+from app.modules.marketing.models import MediaAsset, MetaConnection, SocialPost
 from app.modules.marketing.schemas import (
     AdOut,
     AdSetOut,
@@ -58,7 +59,18 @@ from app.modules.marketing.schemas import (
 )
 
 logger = logging.getLogger("app.marketing")
-router = APIRouter(prefix="/marketing", tags=["marketing"])
+
+
+async def account_scope(request: Request, db: AsyncSession = Depends(get_db)) -> None:
+    """Conta de marketing da requisição (header `X-Marketing-Account`; padrão: Integradata).
+
+    Fica num ContextVar: os services do módulo leem dali (ver accounts.py).
+    """
+    account = await accounts_service.resolve(db, request.headers.get("x-marketing-account"))
+    accounts_service.set_current(account.id)
+
+
+router = APIRouter(prefix="/marketing", tags=["marketing"], dependencies=[Depends(account_scope)])
 
 
 def webhook_url() -> str:
@@ -113,7 +125,14 @@ async def get_connection(
 async def connect(
     data: ConnectIn, db: AsyncSession = Depends(get_db), user: User = Depends(require_session_admin)
 ) -> OptionsOut:
-    conn, found = await service.connect(db, data.access_token.strip(), data.app_secret)
+    if data.use_house_token:
+        # Cliente cujos ativos foram compartilhados com o Business Manager da Integradata.
+        token, secret = await service.house_credentials(db)
+    elif data.access_token:
+        token, secret = data.access_token.strip(), data.app_secret
+    else:
+        raise AppError(422, "token_required", "Cole o token do System User.")
+    conn, found = await service.connect(db, token, secret)
     await record_audit(
         db,
         action="marketing.meta_connected",
@@ -200,12 +219,8 @@ async def summary(
 async def verify_webhook(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
     """Verificação do webhook: a Meta manda hub.challenge e espera receber de volta."""
     params = request.query_params
-    conn = await service.get_connection(db)
-    if (
-        conn is None
-        or params.get("hub.mode") != "subscribe"
-        or params.get("hub.verify_token") != conn.verify_token
-    ):
+    tokens = set((await db.execute(select(MetaConnection.verify_token))).scalars())
+    if params.get("hub.mode") != "subscribe" or params.get("hub.verify_token") not in tokens:
         raise AppError(403, "forbidden", "Token de verificação inválido.")
     return PlainTextResponse(params.get("hub.challenge", ""))
 
@@ -213,13 +228,18 @@ async def verify_webhook(request: Request, db: AsyncSession = Depends(get_db)) -
 @router.post("/meta/webhook", include_in_schema=False)
 async def receive_webhook(request: Request, db: AsyncSession = Depends(get_db)) -> Response:
     """Eventos da Meta (hoje: `leadgen`). Assinatura X-Hub-Signature-256 com o App Secret."""
-    conn = await service.get_connection(db)
     body = await request.body()
-    if conn is None or not conn.app_secret_enc:
+    # Um app da Meta pode servir várias contas (Integradata e clientes): vale qualquer App Secret
+    # salvo. O lead vai para a conta dona da Página (service.handle_leadgen).
+    secrets_ = {
+        decrypt(enc)
+        for enc in (await db.execute(select(MetaConnection.app_secret_enc))).scalars()
+        if enc
+    }
+    if not secrets_:
         raise AppError(409, "meta_not_connected", "Meta não conectada (ou sem App Secret).")
-    if not service.check_signature(
-        decrypt(conn.app_secret_enc), body, request.headers.get("x-hub-signature-256")
-    ):
+    header = request.headers.get("x-hub-signature-256")
+    if not any(service.check_signature(secret, body, header) for secret in secrets_):
         raise AppError(401, "invalid_signature", "Assinatura inválida.")
     try:
         payload = json.loads(body)
@@ -231,8 +251,10 @@ async def receive_webhook(request: Request, db: AsyncSession = Depends(get_db)) 
         for change in entry.get("changes") or []:
             if change.get("field") != "leadgen":
                 continue
+            value = {**(change.get("value") or {})}
+            value.setdefault("page_id", entry.get("id"))
             try:
-                await service.handle_leadgen(db, change.get("value") or {})
+                await service.handle_leadgen(db, value)
             except AppError as exc:
                 # Falha ao buscar o lead (token, limite): 5xx faz a Meta tentar de novo (até 36 h).
                 failed += 1
@@ -375,6 +397,8 @@ async def _media(db: AsyncSession, media_id: uuid.UUID | None, kind: str | None 
     asset = await db.get(MediaAsset, media_id) if media_id else None
     if asset is None or (kind and asset.kind != kind):
         return None
+    if asset.account_id not in (None, await accounts_service.current_account_id(db)):
+        return None  # mídia de outro cliente
     return asset
 
 
@@ -402,7 +426,7 @@ async def _wizard_spec(
         "carousel" if media.get("carousel") else (asset.kind if asset is not None else None)
     )
     if data.goal == "post_engagement":
-        post = await db.get(SocialPost, data.post_id) if data.post_id else None
+        post = await _get_post(db, data.post_id) if data.post_id else None
         if post is None or not post.fb_post_id:
             raise AppError(
                 422, "post_required", "Escolha uma publicação já feita na Página do Facebook."
@@ -669,7 +693,10 @@ async def _post_out(db: AsyncSession, post: SocialPost) -> PostOut:
 
 async def _get_post(db: AsyncSession, post_id: uuid.UUID) -> SocialPost:
     post = await db.get(SocialPost, post_id)
-    if post is None:
+    if post is None or post.account_id not in (
+        None,
+        await accounts_service.current_account_id(db),
+    ):
         raise AppError(404, "not_found", "Publicação não encontrada.")
     return post
 
@@ -694,7 +721,12 @@ async def list_posts(
     db: AsyncSession = Depends(get_db),
     _: User = Depends(get_current_user),
 ) -> list[PostOut]:
-    stmt = select(SocialPost).order_by(SocialPost.created_at.desc()).limit(limit)
+    stmt = (
+        select(SocialPost)
+        .where(SocialPost.account_id == await accounts_service.current_account_id(db))
+        .order_by(SocialPost.created_at.desc())
+        .limit(limit)
+    )
     if status_:
         stmt = stmt.where(SocialPost.status == status_)
     return [await _post_out(db, p) for p in (await db.execute(stmt)).scalars()]
@@ -713,6 +745,7 @@ async def create_post(
         errors={},
         metrics={},
         created_by_id=user.id,
+        account_id=await accounts_service.current_account_id(db),
     )
     db.add(post)
     await db.flush()
@@ -805,3 +838,7 @@ async def public_media(token: str, ext: str, db: AsyncSession = Depends(get_db))
         media_type="video/mp4" if kind == "video" else "image/jpeg",
         headers={"Cache-Control": "public, max-age=86400"},
     )
+
+
+# Contas de marketing (clientes de tráfego), relatório e link público.
+router.include_router(accounts_router.router)

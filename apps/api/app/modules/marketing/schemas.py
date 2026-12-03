@@ -7,8 +7,10 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
 
 class ConnectIn(BaseModel):
-    access_token: str = Field(min_length=20, max_length=1000)
+    access_token: str | None = Field(default=None, min_length=20, max_length=1000)
     app_secret: str | None = Field(default=None, min_length=8, max_length=200)
+    # Cliente: usar o mesmo System User da Integradata (ativos compartilhados com o BM dela).
+    use_house_token: bool = False
 
 
 class AssetsIn(BaseModel):
@@ -385,3 +387,65 @@ class AudienceIn(BaseModel):
     tag_id: uuid.UUID | None = None
     origin_id: str | None = Field(default=None, pattern=r"^\d+$", max_length=40)
     ratio_pct: int = Field(default=1, ge=1, le=10)
+
+
+# --- Contas de marketing (clientes de tráfego) -------------------------------------------
+
+
+class AccountAlert(BaseModel):
+    code: str
+    message: str
+
+
+class AccountOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    is_house: bool
+    company_id: uuid.UUID | None = None
+    notes: str | None = None
+    archived: bool = False
+    report_link: bool = False
+    connected: bool = False
+    ad_account_name: str | None = None
+    page_name: str | None = None
+    ig_username: str | None = None
+    last_sync_at: datetime | None = None
+    spend: Decimal = Decimal(0)
+    impressions: int = 0
+    link_clicks: int = 0
+    leads: int = 0
+    messages: int = 0
+    cost_per_lead: Decimal | None = None
+    cost_per_message: Decimal | None = None
+    active_campaigns: int = 0
+    client_leads: int = 0
+    monthly_fee: Decimal | None = None  # MRR dos contratos ativos da empresa (gestão)
+    alerts: list[AccountAlert] = []
+
+
+class AccountIn(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    company_id: uuid.UUID | None = None
+
+
+class AccountUpdate(BaseModel):
+    name: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=2000)
+    archived: bool | None = None
+
+
+class ReportLinkOut(BaseModel):
+    url: str
+
+
+class ClientLeadOut(BaseModel):
+    id: str
+    created_at: datetime
+    campaign_id: str | None = None
+    name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    city: str | None = None
+    message: str | None = None
+    utm_campaign: str | None = None
+    utm_source: str | None = None

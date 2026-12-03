@@ -5,7 +5,7 @@ import { reactive, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import BaseTooltip from '@/components/ui/BaseTooltip.vue'
-import { NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
+import { FOOTER_ITEMS, NAV_ITEMS } from '@/lib/navigation'
 import { useUiStore } from '@/stores/ui'
 
 defineProps({
@@ -158,27 +158,32 @@ watch(
       class="flex flex-col gap-0.5 border-t border-border px-3 py-3"
       :class="collapsed && 'items-center px-2'"
     >
-      <BaseTooltip :text="SETTINGS_ITEM.label" :disabled="!collapsed">
+      <BaseTooltip
+        v-for="item in FOOTER_ITEMS"
+        :key="item.name"
+        :text="item.label"
+        :disabled="!collapsed"
+      >
         <RouterLink
-          :to="SETTINGS_ITEM.path"
-          :aria-label="collapsed ? SETTINGS_ITEM.label : undefined"
-          :aria-current="isActive(SETTINGS_ITEM) ? 'page' : undefined"
+          :to="item.path"
+          :aria-label="collapsed ? item.label : undefined"
+          :aria-current="isActive(item) ? 'page' : undefined"
           class="flex h-9 items-center gap-3 rounded-md text-[13.5px] font-normal transition-colors duration-fast"
           :class="[
             collapsed ? 'w-10 justify-center' : 'w-full px-2.5',
-            isActive(SETTINGS_ITEM)
+            isActive(item)
               ? 'bg-brand-soft text-brand-fg'
               : 'text-muted hover:bg-surface-muted hover:text-fg',
           ]"
           @click="emit('navigate')"
         >
           <component
-            :is="SETTINGS_ITEM.icon"
+            :is="item.icon"
             class="size-[18px] shrink-0"
             :stroke-width="1.6"
             aria-hidden="true"
           />
-          <span v-if="!collapsed">{{ SETTINGS_ITEM.label }}</span>
+          <span v-if="!collapsed">{{ item.label }}</span>
         </RouterLink>
       </BaseTooltip>
 

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   CalendarDays,
   LayoutDashboard,
@@ -199,8 +200,21 @@ export const SETTINGS_ITEM = {
   planned: ['API Keys com escopos', 'Webhooks de saída com HMAC', 'Log de auditoria'],
 }
 
-/** Itens com atalho "G + tecla" (menu principal + Configurações). */
-export const ALL_NAV_ITEMS = [...NAV_ITEMS, SETTINGS_ITEM]
+export const DOCS_ITEM = {
+  name: 'docs',
+  path: '/documentacao',
+  label: 'Documentação',
+  icon: BookOpen,
+  hotkey: 'd',
+  phase: 5,
+  description: 'Tudo o que o CRM faz e como configurar cada parte.',
+}
+
+/** Itens do rodapé do menu lateral. */
+export const FOOTER_ITEMS = [DOCS_ITEM, SETTINGS_ITEM]
+
+/** Itens com atalho "G + tecla" (menu principal + rodapé). */
+export const ALL_NAV_ITEMS = [...NAV_ITEMS, ...FOOTER_ITEMS]
 
 /**
  * Todas as páginas navegáveis (inclui os submenus), para a paleta Ctrl+K e as rotas.

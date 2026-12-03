@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import AppLayout from '@/components/layout/AppLayout.vue'
-import { NAV_ITEMS, SETTINGS_ITEM } from '@/lib/navigation'
+import { FOOTER_ITEMS, NAV_ITEMS } from '@/lib/navigation'
 import TodayPage from '@/pages/TodayPage.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -15,6 +15,7 @@ const PAGES = {
   pipeline: () => import('@/pages/PipelinePage.vue'),
   contracts: () => import('@/pages/ContractsPage.vue'),
   settings: () => import('@/pages/SettingsPage.vue'),
+  docs: () => import('@/pages/DocsPage.vue'),
   capture: () => import('@/pages/CapturePage.vue'),
   automations: () => import('@/pages/AutomationsPage.vue'),
   reports: () => import('@/pages/ReportsPage.vue'),
@@ -26,7 +27,7 @@ const PAGES = {
 }
 
 // Itens com submenu (ex.: Marketing) viram uma rota por filho.
-const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), SETTINGS_ITEM]
+const moduleRoutes = [...NAV_ITEMS.filter((i) => i.path !== '/'), ...FOOTER_ITEMS]
   .flatMap((item) => item.children ?? [item])
   .map((item) => ({
     path: item.path.slice(1),

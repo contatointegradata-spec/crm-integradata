@@ -64,7 +64,8 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   Lead Ads → captura, jobs `sync_meta` (hora), `publish_posts` e `send_capi` (minuto).
   Catálogo de objetivos ODAX em `marketing/goals.py` (assistente em 6 passos, vídeo/carrossel),
   Conversions API em `capi.py` (fila `meta_capi_events`, chamada pelo `emit_event`), públicos em
-  `audiences.py`. Guia: `docs/meta.md`
+  `audiences.py`. Clientes de tráfego: `marketing_accounts` (`accounts.py` com ContextVar pelo
+  header `X-Marketing-Account`, `accounts_router.py`, `reports.py` com PDF/link). Guia: `docs/meta.md`
 - [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`) e busca de
   leads por IA (`modules/leads`: Claude via SDK `anthropic` 2.x + Google Places, `docs/leads.md`)
 - [x] Leads no CRM (sem planilhas do n8n): funil `modules/conversations` (etapa Qualificado,

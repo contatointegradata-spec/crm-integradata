@@ -155,6 +155,28 @@ Regras do CRM:
   (job `publish_posts`, a cada minuto), nos dois canais.
 - Se um canal falhar e o outro não, a publicação fica "Publicada em parte" e dá para tentar de novo.
 
+## 8. Clientes de tráfego (várias contas)
+
+Cada cliente adicionado vira uma **conta de marketing** (`marketing_accounts`) com a própria
+conexão Meta. A Integradata é a conta da casa (`is_house`).
+
+- **Escopo:** o front manda o header `X-Marketing-Account` (id; vazio = Integradata) em toda
+  chamada `/marketing/*`. O router guarda a conta num `ContextVar` (`marketing/accounts.py`) e
+  `get_connection` devolve a conexão dela. Campanhas e métricas são filtradas pela conta de
+  anúncios da conexão; publicações, mídia e eventos de lead por `account_id`.
+- **Só da casa:** Conversions API, lista de clientes do CRM e atribuição/ROAS (409 `house_only`
+  para clientes).
+- **Conectar:** com `use_house_token` o CRM reaproveita o token e o App Secret da Integradata (o
+  cliente compartilha os ativos com o BM da agência). Senão, cole o token do BM do cliente.
+- **Webhook:** um único endpoint. O roteamento é pelo `page_id` da entrada; a assinatura vale com
+  qualquer App Secret cadastrado. Leads de clientes não viram contatos: ficam em
+  `meta_lead_events.data` e geram o evento `marketing.client_lead`.
+- **Worker:** `sync_meta` roda conta por conta (arquivadas ficam de fora).
+- **Relatório:** `GET /marketing/accounts/{id}/report.pdf` e o link público
+  `/api/v1/marketing/report/{token}?days=30` (noindex, sem dados do CRM).
+- **Visão geral:** `GET /marketing/accounts?date_from=&date_to=` com investimento, leads, alertas
+  e a gestão/mês (contratos ativos da empresa).
+
 ## Limites e erros comuns
 
 | Mensagem | O que fazer |

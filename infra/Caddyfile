@@ -23,12 +23,20 @@
 	}
 
 	handle {
+		# Telas do CRM nunca dentro de iframe de outro site (clickjacking). A API cuida dos
+		# próprios cabeçalhos: os formulários públicos precisam ser embutíveis.
+		header X-Frame-Options DENY
 		reverse_proxy {$WEB_UPSTREAM:web:80}
 	}
 
+	# "?" = só define se a resposta ainda não tiver o cabeçalho. Assim a API manda nos dela
+	# (ex.: a página pública dos formulários libera ser exibida em iframe).
 	header {
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
+		?X-Content-Type-Options nosniff
+		?Referrer-Policy strict-origin-when-cross-origin
+		?Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		# HSTS: o navegador só aceita via HTTPS (o proxy da VPS); em HTTP local é ignorado.
+		?Strict-Transport-Security "max-age=31536000"
 		-Server
 	}
 

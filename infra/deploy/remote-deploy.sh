@@ -92,6 +92,18 @@ else
   fail "Deploy de $TAG falhou."
 fi
 
+log "Conferindo o backup automático diário (cron)"
+# Idempotente: só adiciona a linha se ainda não existir. BACKUP_CRON=off desliga.
+CRON_LINE="30 3 * * * cd $APP_DIR && ./infra/backup.sh >> /var/log/crm-backup.log 2>&1"
+if [ "${BACKUP_CRON:-on}" != "off" ] && command -v crontab >/dev/null 2>&1; then
+  if ! crontab -l 2>/dev/null | grep -Fq "infra/backup.sh"; then
+    (crontab -l 2>/dev/null || true; echo "$CRON_LINE") | crontab -
+    echo "Cron de backup instalado (todo dia às 03:30)."
+  else
+    echo "Cron de backup já existe."
+  fi
+fi
+
 log "Limpando imagens antigas (mantém $TAG e ${PREV:-—})"
 for repo in integradata-crm/api integradata-crm/web; do
   docker image ls "$repo" --format '{{.Tag}}' | while read -r t; do

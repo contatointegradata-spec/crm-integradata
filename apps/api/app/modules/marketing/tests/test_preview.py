@@ -28,6 +28,14 @@ def test_preview_url_only_accepts_facebook() -> None:
         "https://www.facebook.com/ads/api/preview_iframe.php?d=AQ&t=AQ"
     )
     assert campaigns.preview_url('<iframe src="https://evil.example/x"></iframe>') is None
+    assert campaigns.preview_url("<iframe src='https://evil.example/?facebook.com'>") is None
+    # Aspas simples, outro subdomínio e endereço sem protocolo também valem.
+    assert (
+        campaigns.preview_url(
+            "<iframe width='320' src='//business.facebook.com/ads/api/preview_iframe.php?d=1'>"
+        )
+        == "https://business.facebook.com/ads/api/preview_iframe.php?d=1"
+    )
 
 
 async def test_catalog_exposes_cta_labels(logged_client: AsyncClient, meta: FakeMeta) -> None:
@@ -88,3 +96,22 @@ async def test_avatar_is_served_by_the_crm(
     meta.on("GET", "333", {"id": "333"})
     missing = await logged_client.get("/api/v1/marketing/meta/avatar/instagram")
     assert missing.status_code == 404
+
+
+async def test_daily_budget_needs_24_hours(logged_client: AsyncClient, meta: FakeMeta) -> None:
+    from datetime import UTC, datetime, timedelta
+
+    _wizard_routes(meta)
+    media = await _upload(logged_client)
+    now = datetime.now(UTC)
+    short = {
+        **WIZARD,
+        "media_id": media["id"],
+        "start_time": (now + timedelta(hours=1)).isoformat(),
+        "end_time": (now + timedelta(hours=21)).isoformat(),
+    }
+    res = await logged_client.post("/api/v1/marketing/campaigns", json=short)
+    assert res.status_code == 422 and res.json()["code"] == "schedule_too_short"
+    assert not any(path == "act_111/campaigns" for _, path, _ in meta.calls)  # nada criado
+    ok = {**short, "end_time": (now + timedelta(days=7)).isoformat()}
+    assert (await logged_client.post("/api/v1/marketing/campaigns", json=ok)).status_code == 201

@@ -460,8 +460,9 @@ async def summary(db: AsyncSession, date_from: date, date_to: date) -> dict[str,
 
     # Atribuição: capturas do período vindas da Meta (Lead Ads, utm_id da campanha ou utm_source).
     tz = business_tz()
-    start = datetime.combine(date_from, time.min, tzinfo=tz)
-    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz)
+    # Em UTC: ver a nota em dashboard/reports.py (_start).
+    start = datetime.combine(date_from, time.min, tzinfo=tz).astimezone(UTC)
+    end = datetime.combine(date_to + timedelta(days=1), time.min, tzinfo=tz).astimezone(UTC)
     events = list(
         (
             await db.execute(

@@ -67,18 +67,20 @@ function onKeydown(event) {
     <Transition name="pop">
       <div
         v-if="open"
-        class="pointer-events-none fixed inset-0 z-50 flex items-start justify-center p-4 pt-[10vh]"
+        class="pointer-events-none fixed inset-0 z-50 flex items-start justify-center p-4 pt-[6vh] sm:pt-[10vh]"
       >
         <div
           ref="panel"
           role="dialog"
           aria-modal="true"
           :aria-labelledby="titleId"
-          class="pointer-events-auto w-full rounded-xl border border-border bg-bg shadow-popover"
+          class="pointer-events-auto flex max-h-[88vh] w-full flex-col rounded-xl border border-border bg-bg shadow-popover sm:max-h-[84vh]"
           :class="width"
           @keydown="onKeydown"
         >
-          <header class="flex items-center justify-between border-b border-border px-5 py-3.5">
+          <header
+            class="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5"
+          >
             <h2 :id="titleId" class="text-[15px] font-normal">{{ title }}</h2>
             <button
               type="button"
@@ -89,7 +91,8 @@ function onKeydown(event) {
               <X class="size-4" aria-hidden="true" />
             </button>
           </header>
-          <div class="px-5 py-4">
+          <!-- Conteúdo rola dentro da janela: formulários longos não somem em telas baixas. -->
+          <div class="min-h-0 overflow-y-auto px-5 py-4">
             <slot />
           </div>
         </div>

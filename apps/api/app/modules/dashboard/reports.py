@@ -6,7 +6,7 @@ interno é pequeno, e assim o mesmo código roda no Postgres e no SQLite dos tes
 
 import uuid
 from collections import defaultdict
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
@@ -74,7 +74,9 @@ class ReportsOut(BaseModel):
 
 
 def _start(d: date) -> datetime:
-    return datetime.combine(d, time.min, tzinfo=business_tz())
+    # Meia-noite em Brasília, convertida para UTC: o SQLite (testes) ignora o fuso ao comparar,
+    # então sem a conversão os leads criados entre 21h e 24h caíam fora do período.
+    return datetime.combine(d, time.min, tzinfo=business_tz()).astimezone(UTC)
 
 
 def _rate(part: int, total: int) -> float | None:

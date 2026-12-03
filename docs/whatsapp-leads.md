@@ -32,6 +32,24 @@ A captura (`/capture/webhook/{slug}`) também aceita esta API Key, então os flu
 
 O telefone pode vir em qualquer formato (`5534991234567`, `(34) 99123-4567`, com ou sem o 9).
 
+## Prospecção disparada pelo CRM (fluxo 08)
+
+Para mandar a primeira abordagem a um lead cadastrado no próprio CRM:
+
+1. Crie a tag **Prospectar** (Configurações › Tags).
+2. Em **Automações › Nova automação**:
+   - Quando: **Contato criado**
+   - Condição: **Tags** · contém · `Prospectar`
+   - Ação: **Chamar webhook** · `https://n8n.2-25-185-223.sslip.io/webhook/crm-prospeccao`
+3. Ao cadastrar um contato com WhatsApp e a tag **Prospectar**, o fluxo 08:
+   - busca o contato no CRM pela API Key (o webhook só leva o id, então ninguém dispara para um
+     número qualquer);
+   - confere o WhatsApp e envia a mensagem de prospecção (a mesma do fluxo 01);
+   - registra a mensagem na timeline.
+
+Cada contato recebe a abordagem **uma vez só**, e quem tem consentimento "opt-out" é ignorado. Os
+leads do formulário de prospecção (fluxo 01) não passam por aqui: o próprio fluxo 01 já envia.
+
 ## Follow-up e remarketing
 
 Tela **Leads › Follow-up**: fila (próximos envios, cancelar), histórico (mensagens enviadas) e

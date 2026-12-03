@@ -1,7 +1,7 @@
 """Log de auditoria (somente leitura, só para admin)."""
 
 import uuid
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
@@ -19,7 +19,8 @@ router = APIRouter(prefix="/audit", tags=["audit"])
 
 
 def _day_start(d: date) -> datetime:
-    return datetime.combine(d, time.min, tzinfo=business_tz())
+    # Em UTC: ver a nota em dashboard/reports.py (_start).
+    return datetime.combine(d, time.min, tzinfo=business_tz()).astimezone(UTC)
 
 
 @router.get("", response_model=Page[AuditOut], summary="Listar eventos de auditoria")

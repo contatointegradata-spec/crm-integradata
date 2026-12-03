@@ -18,8 +18,12 @@ anúncio aparecer como o perfil da empresa no Instagram.
 
 import asyncio
 import base64
+import hashlib
+import html
+import json
 import logging
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -659,6 +663,36 @@ def _first_image(media: dict[str, Any]) -> MediaAsset | None:
     return asset
 
 
+# Prévias oficiais: a Meta devolve um <iframe> do facebook.com. Guardamos por alguns minutos
+# (mesmo criativo + formato = mesma prévia) para o "Ver prévia" ficar instantâneo ao repetir.
+PREVIEW_TTL = 600
+_preview_cache: dict[str, tuple[float, dict[str, str]]] = {}
+_PREVIEW_SRC = re.compile(r'src="(https://www\.facebook\.com/ads/api/preview_iframe\.php[^"]+)"')
+
+
+def preview_url(body: str) -> str | None:
+    """Endereço do iframe da Meta (só aceitamos facebook.com; nada de HTML cru na tela)."""
+    m = _PREVIEW_SRC.search(body or "")
+    return html.unescape(m.group(1)) if m else None
+
+
+def preview_formats(spec: dict[str, Any], *, video: bool) -> list[tuple[str, str]]:
+    platforms = platforms_for(spec) or ["facebook", "instagram"]
+    formats = []
+    if "facebook" in platforms:
+        formats.append(("MOBILE_FEED_STANDARD", "Feed do Facebook"))
+    if "instagram" in platforms:
+        formats.append(("INSTAGRAM_STANDARD", "Feed do Instagram"))
+        formats.append(
+            ("INSTAGRAM_REELS", "Reels do Instagram")
+            if video
+            else ("INSTAGRAM_STORY", "Stories do Instagram")
+        )
+    if "audience_network" in platforms and not ({"facebook", "instagram"} & set(platforms)):
+        formats.append(("MOBILE_INTERSTITIAL", "Audience Network"))
+    return formats
+
+
 async def preview(
     db: AsyncSession,
     spec: dict[str, Any],
@@ -666,36 +700,38 @@ async def preview(
     *,
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> list[dict[str, str]]:
-    """Prévia oficial da Meta (HTML em iframe) para os posicionamentos principais."""
+    """Prévia oficial da Meta para os posicionamentos principais, pedidas em paralelo."""
     conn = await require_connection(db, ads=True)
     validate_spec(spec, conn)
-    out = []
     async with client_for(conn, transport) as client:
         image_hash, extras = await upload_creative_media(client, conn, spec, media)
         creative = creative_params(spec, conn, image_hash, **extras)
-        platforms = platforms_for(spec) or ["facebook", "instagram"]
-        formats = []
-        if "facebook" in platforms:
-            formats.append(("MOBILE_FEED_STANDARD", "Feed do Facebook"))
-        if "instagram" in platforms:
-            formats.append(("INSTAGRAM_STANDARD", "Feed do Instagram"))
-            if extras.get("video_id"):
-                formats.append(("INSTAGRAM_REELS", "Reels do Instagram"))
-            else:
-                formats.append(("INSTAGRAM_STORY", "Stories do Instagram"))
-        if "audience_network" in platforms and not ({"facebook", "instagram"} & set(platforms)):
-            formats.append(("MOBILE_INTERSTITIAL", "Audience Network"))
-        for fmt, label in formats:
+        formats = preview_formats(spec, video=bool(extras.get("video_id")))
+        base = json.dumps([conn.ad_account_id, creative], sort_keys=True, default=str)
+
+        async def one(fmt: str, label: str) -> dict[str, str]:
+            key = hashlib.sha256(f"{base}|{fmt}".encode()).hexdigest()
+            hit = _preview_cache.get(key)
+            if hit and hit[0] > time.monotonic():
+                return hit[1]
             try:
                 res = await client.get(
                     f"{conn.ad_account_id}/generatepreviews",
                     {"creative": creative, "ad_format": fmt},
                 )
-                body = (res.get("data") or [{}])[0].get("body")
-                if body:
-                    out.append({"format": fmt, "label": label, "html": body})
             except MetaError as exc:
-                out.append({"format": fmt, "label": label, "error": exc.message})
+                return {"format": fmt, "label": label, "error": exc.message}
+            body = (res.get("data") or [{}])[0].get("body") or ""
+            url = preview_url(body)
+            if not url:
+                return {"format": fmt, "label": label, "error": "A Meta não devolveu a prévia."}
+            item = {"format": fmt, "label": label, "url": url}
+            if len(_preview_cache) > 200:
+                _preview_cache.clear()
+            _preview_cache[key] = (time.monotonic() + PREVIEW_TTL, item)
+            return item
+
+        out = list(await asyncio.gather(*(one(f, label) for f, label in formats)))
     await db.flush()
     return out
 

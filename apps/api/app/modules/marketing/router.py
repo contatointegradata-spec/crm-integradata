@@ -21,7 +21,7 @@ from app.modules.audit.service import record_audit
 from app.modules.auth.deps import get_current_user, require_session_admin
 from app.modules.auth.models import User
 from app.modules.marketing import accounts as accounts_service
-from app.modules.marketing import accounts_router, service
+from app.modules.marketing import accounts_router, avatars, service
 from app.modules.marketing import audiences as audiences_service
 from app.modules.marketing import campaigns as campaigns_service
 from app.modules.marketing import capi as capi_service
@@ -66,7 +66,9 @@ async def account_scope(request: Request, db: AsyncSession = Depends(get_db)) ->
 
     Fica num ContextVar: os services do módulo leem dali (ver accounts.py).
     """
-    account = await accounts_service.resolve(db, request.headers.get("x-marketing-account"))
+    # `?account=` serve para <img>/links, que não mandam headers.
+    raw = request.headers.get("x-marketing-account") or request.query_params.get("account")
+    account = await accounts_service.resolve(db, raw)
     accounts_service.set_current(account.id)
 
 
@@ -168,6 +170,16 @@ async def select_assets(
     )
     await db.commit()
     return _connection_out(conn, admin=True)
+
+
+@router.get("/meta/avatar/{kind}", summary="Foto da Página ou do Instagram (para prévias)")
+async def meta_avatar(
+    kind: avatars.Kind,
+    db: AsyncSession = Depends(get_db),
+    _: User = Depends(get_current_user),
+) -> Response:
+    content, ctype = await avatars.avatar(db, kind)
+    return Response(content, media_type=ctype, headers={"Cache-Control": "private, max-age=3600"})
 
 
 @router.delete("/meta/connection", status_code=status.HTTP_204_NO_CONTENT, summary="Desconectar")

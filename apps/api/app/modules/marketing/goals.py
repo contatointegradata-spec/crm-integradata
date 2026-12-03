@@ -127,6 +127,37 @@ LINK_CTAS: dict[str, str] = {
     "WATCH_MORE": "Assistir mais",
 }
 
+# Botões fixos (definidos pelo objetivo) + os de link: rótulos como aparecem no anúncio.
+CTA_LABELS: dict[str, str] = {
+    **LINK_CTAS,
+    "WHATSAPP_MESSAGE": "Enviar mensagem",
+    "MESSAGE_PAGE": "Enviar mensagem",
+    "INSTAGRAM_MESSAGE": "Enviar mensagem",
+    "VIEW_INSTAGRAM_PROFILE": "Ver perfil do Instagram",
+    "CALL_NOW": "Ligar agora",
+    "LIKE_PAGE": "Curtir Página",
+    "INSTALL_MOBILE_APP": "Instalar agora",
+}
+
+# Botão que o objetivo impõe (a pessoa não escolhe). Espelha campaigns.call_to_action.
+_FIXED_CTA_BY_DESTINATION = {
+    "WHATSAPP": "WHATSAPP_MESSAGE",
+    "MESSENGER": "MESSAGE_PAGE",
+    "INSTAGRAM_DIRECT": "INSTAGRAM_MESSAGE",
+    "INSTAGRAM_PROFILE": "VIEW_INSTAGRAM_PROFILE",
+    "PHONE_CALL": "CALL_NOW",
+    "ON_PAGE": "LIKE_PAGE",
+}
+
+
+def fixed_cta(goal_key: str) -> str | None:
+    if goal_key == "leads":
+        return "SIGN_UP"
+    if goal_key == "app_installs":
+        return "INSTALL_MOBILE_APP"
+    return _FIXED_CTA_BY_DESTINATION.get(GOALS[goal_key]["destination_type"] or "")
+
+
 PLACEMENTS: dict[str, str] = {
     "facebook": "Facebook",
     "instagram": "Instagram",
@@ -438,10 +469,12 @@ def catalog() -> dict[str, Any]:
                 "platforms": g["platforms"],
                 "pixel_event": g["pixel_event"],
                 "cta": g["cta"],
+                "fixed_cta": fixed_cta(key),
             }
             for key, g in GOALS.items()
         ],
         "pixel_events": [{"key": k, "label": v} for k, v in PIXEL_EVENTS.items()],
         "ctas": [{"key": k, "label": v} for k, v in LINK_CTAS.items()],
+        "cta_labels": CTA_LABELS,
         "placements": [{"key": k, "label": v} for k, v in PLACEMENTS.items()],
     }

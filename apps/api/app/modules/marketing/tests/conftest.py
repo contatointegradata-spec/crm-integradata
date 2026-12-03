@@ -7,7 +7,7 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.modules.marketing import audiences, campaigns, capi, posts, service
+from app.modules.marketing import audiences, avatars, campaigns, capi, posts, service
 from app.modules.marketing.tests.fake_meta import FakeMeta, standard_meta
 from app.modules.marketing.tests.test_marketing import SECRET, TOKEN
 
@@ -31,7 +31,7 @@ async def meta(db: AsyncSession, monkeypatch: pytest.MonkeyPatch) -> FakeMeta:
         return original(conn, fake.transport)
 
     # Os módulos importaram client_for: trocamos em todos para usar a Meta de mentira.
-    for module in (service, campaigns, posts, capi, audiences):
+    for module in (service, campaigns, posts, capi, audiences, avatars):
         monkeypatch.setattr(module, "client_for", patched)
     monkeypatch.setattr(posts.asyncio, "sleep", _no_sleep)
     return fake

@@ -282,7 +282,7 @@ class CampaignDetail(CampaignOut):
 class PreviewOut(BaseModel):
     format: str
     label: str
-    html: str | None = None
+    url: str | None = None  # iframe oficial da Meta (facebook.com)
     error: str | None = None
 
 

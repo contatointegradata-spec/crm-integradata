@@ -23,6 +23,9 @@ const EVENTS = {
   'contact.created': 'Contato criado',
   'opportunity.created': 'Oportunidade criada',
   'opportunity.stage_changed': 'Oportunidade mudou de etapa',
+  'lead.qualified': 'Lead qualificado no WhatsApp',
+  // O CRM pede ao n8n (fluxo 07) que escreva e envie um follow-up.
+  'followup.due': 'Follow-up a enviar (fluxo 07 do n8n)',
 }
 const DELIVERY = {
   success: { label: 'Entregue', tone: 'success' },

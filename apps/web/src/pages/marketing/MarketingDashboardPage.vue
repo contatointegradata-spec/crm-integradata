@@ -4,7 +4,7 @@
  * o CRM sabe (leads que viraram oportunidade e venda) → CPL, CAC e ROAS reais por campanha.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
-import { Megaphone, RefreshCw } from 'lucide-vue-next'
+import { FileDown, Megaphone, RefreshCw } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -16,6 +16,7 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { deliveryOf, fmtInt, fmtPct, fmtRoas, OBJECTIVES } from '@/features/marketing/constants'
+import { useMarketingAccounts } from '@/composables/useMarketingAccounts'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatBRL, formatDateTime, toDateOnly } from '@/lib/format'
 
@@ -88,19 +89,33 @@ const dayLabel = (iso) => {
   const [, m, d] = iso.split('-')
   return `${d}/${m}`
 }
+// Conta escolhida no topo (Integradata ou cliente de tráfego)
+const { isHouse, current: currentAccount, connectRoute } = useMarketingAccounts()
 </script>
 
 <template>
   <div class="page">
     <header class="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 class="page-title">Marketing</h1>
+        <h1 class="page-title">
+          Marketing<span v-if="!isHouse" class="text-muted"> · {{ currentAccount.name }}</span>
+        </h1>
         <p class="mt-1 text-sm text-muted">
-          Anúncios da Meta (Facebook e Instagram) e o que eles geraram de verdade no CRM.
+          <template v-if="isHouse">
+            Anúncios da Meta (Facebook e Instagram) e o que eles geraram de verdade no CRM.
+          </template>
+          <template v-else>Números da Meta da conta deste cliente de tráfego.</template>
         </p>
       </div>
       <div v-if="conn.data.value?.connected" class="flex items-end gap-2">
         <BaseSelect v-model="period" aria-label="Período" :options="PERIODS" />
+        <a
+          v-if="!isHouse && currentAccount.id"
+          :href="marketingApi.reportPdfUrl(currentAccount.id, params)"
+          class="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm hover:bg-surface-muted"
+        >
+          <FileDown class="size-4" aria-hidden="true" /> Relatório PDF
+        </a>
         <BaseButton variant="secondary" :loading="sync.isPending.value" @click="sync.mutate()">
           <RefreshCw class="size-4" aria-hidden="true" />
           Sincronizar
@@ -119,7 +134,7 @@ const dayLabel = (iso) => {
         description="Com a conta de anúncios conectada, o CRM mostra investimento, resultados e o retorno real de cada campanha — e cria campanhas sem abrir o Gerenciador de Anúncios."
       >
         <RouterLink
-          :to="{ name: 'settings', query: { secao: 'integracoes' } }"
+          :to="connectRoute"
           class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm text-white transition-colors duration-fast hover:bg-brand-hover"
         >
           Conectar a Meta
@@ -163,7 +178,7 @@ const dayLabel = (iso) => {
           </dl>
         </section>
 
-        <section aria-labelledby="crm-kpis" class="mb-8">
+        <section v-if="isHouse" aria-labelledby="crm-kpis" class="mb-8">
           <h2 id="crm-kpis" class="mb-2 text-[13px] text-muted">No CRM (resultado real)</h2>
           <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-7">
             <div v-for="k in crmKpis" :key="k.label" class="card p-4" :title="k.hint">
@@ -202,10 +217,11 @@ const dayLabel = (iso) => {
                 <th class="py-2 text-right font-normal">Impressões</th>
                 <th class="py-2 text-right font-normal">CTR</th>
                 <th class="py-2 text-right font-normal">Leads Meta</th>
-                <th class="py-2 text-right font-normal">Leads CRM</th>
-                <th class="py-2 text-right font-normal">Vendas</th>
-                <th class="py-2 text-right font-normal">Receita</th>
-                <th class="py-2 text-right font-normal">ROAS</th>
+                <th v-if="!isHouse" class="py-2 text-right font-normal">Conversas</th>
+                <th v-if="isHouse" class="py-2 text-right font-normal">Leads CRM</th>
+                <th v-if="isHouse" class="py-2 text-right font-normal">Vendas</th>
+                <th v-if="isHouse" class="py-2 text-right font-normal">Receita</th>
+                <th v-if="isHouse" class="py-2 text-right font-normal">ROAS</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-border">
@@ -223,10 +239,21 @@ const dayLabel = (iso) => {
                 <td class="py-2.5 text-right tabular-nums">{{ fmtInt(c.impressions) }}</td>
                 <td class="py-2.5 text-right tabular-nums">{{ fmtPct(c.ctr) }}</td>
                 <td class="py-2.5 text-right tabular-nums">{{ fmtInt(c.leads) }}</td>
-                <td class="py-2.5 text-right tabular-nums">{{ fmtInt(c.crm.leads) }}</td>
-                <td class="py-2.5 text-right tabular-nums">{{ fmtInt(c.crm.won) }}</td>
-                <td class="py-2.5 text-right tabular-nums">{{ formatBRL(c.crm.revenue) }}</td>
-                <td class="py-2.5 text-right tabular-nums">{{ fmtRoas(c.crm.roas) }}</td>
+                <td v-if="!isHouse" class="py-2.5 text-right tabular-nums">
+                  {{ fmtInt(c.messages) }}
+                </td>
+                <td v-if="isHouse" class="py-2.5 text-right tabular-nums">
+                  {{ fmtInt(c.crm.leads) }}
+                </td>
+                <td v-if="isHouse" class="py-2.5 text-right tabular-nums">
+                  {{ fmtInt(c.crm.won) }}
+                </td>
+                <td v-if="isHouse" class="py-2.5 text-right tabular-nums">
+                  {{ formatBRL(c.crm.revenue) }}
+                </td>
+                <td v-if="isHouse" class="py-2.5 text-right tabular-nums">
+                  {{ fmtRoas(c.crm.roas) }}
+                </td>
               </tr>
             </tbody>
           </table>

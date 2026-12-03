@@ -29,6 +29,7 @@ from app.modules.forms.models import Form
 from app.modules.google.models import GoogleConnection
 from app.modules.leads.models import LeadPlaceCache, LeadResult, LeadSearch
 from app.modules.marketing.models import (
+    MarketingAccount,
     MediaAsset,
     MetaAd,
     MetaAdSet,
@@ -75,6 +76,7 @@ __all__ = [
     "LeadPlaceCache",
     "LeadResult",
     "LeadSearch",
+    "MarketingAccount",
     "MediaAsset",
     "MetaAd",
     "MetaAdSet",

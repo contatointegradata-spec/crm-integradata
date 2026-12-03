@@ -20,6 +20,7 @@ import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import { useToast } from '@/composables/useToast'
 import { fmtInt } from '@/features/marketing/constants'
+import { useMarketingAccounts } from '@/composables/useMarketingAccounts'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -104,6 +105,8 @@ const test = useMutation({
     toast.success(`Meta recebeu ${r.events_received} evento(s). Confira em “Testar eventos”.`),
   onError,
 })
+// Conta escolhida no topo (Integradata ou cliente de tráfego)
+const { isHouse, connectRoute } = useMarketingAccounts()
 </script>
 
 <template>
@@ -125,7 +128,7 @@ const test = useMutation({
         description="O pixel pertence à conta de anúncios da Meta."
       >
         <RouterLink
-          :to="{ name: 'settings', query: { secao: 'integracoes' } }"
+          :to="connectRoute"
           class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm text-white hover:bg-brand-hover"
         >
           Conectar a Meta
@@ -134,6 +137,10 @@ const test = useMutation({
     </div>
     <div v-else class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div class="space-y-6">
+        <p v-if="!isHouse" class="text-sm text-muted">
+          Conta de cliente: escolha o pixel para as campanhas de site. A Conversions API do CRM só
+          vale para a Integradata (o funil do CRM é o seu).
+        </p>
         <section class="card space-y-4 p-5">
           <h2 class="font-medium">1. Pixel</h2>
           <template v-if="isAdmin">
@@ -153,6 +160,9 @@ const test = useMutation({
                 <Plus class="size-4" aria-hidden="true" /> Criar pixel
               </BaseButton>
             </div>
+            <BaseButton v-if="!isHouse" :loading="save.isPending.value" @click="save.mutate()">
+              Salvar pixel
+            </BaseButton>
           </template>
           <p v-else class="text-sm">
             {{ pixel.data.value?.pixel_name ?? 'Nenhum pixel escolhido' }}
@@ -166,7 +176,7 @@ const test = useMutation({
           </div>
         </section>
 
-        <section class="card space-y-4 p-5">
+        <section v-if="isHouse" class="card space-y-4 p-5">
           <h2 class="font-medium">2. Conversions API (eventos do CRM)</h2>
           <ul class="list-disc space-y-1 pl-5 text-sm text-muted">
             <li>
@@ -214,7 +224,7 @@ const test = useMutation({
         </section>
       </div>
 
-      <aside class="card h-fit space-y-4 p-5">
+      <aside v-if="isHouse" class="card h-fit space-y-4 p-5">
         <h2 class="font-medium">Envios</h2>
         <dl class="grid grid-cols-3 gap-2 text-center">
           <div>

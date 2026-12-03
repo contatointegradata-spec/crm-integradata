@@ -11,6 +11,13 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 let csrfToken = null
 let unauthorizedHandler = null
+// Conta de marketing escolhida no topo (Integradata ou um cliente de tráfego).
+// Vai no header X-Marketing-Account de toda chamada /marketing.
+let marketingAccount = null
+
+export function setMarketingAccount(id) {
+  marketingAccount = id || null
+}
 
 export function setCsrfToken(token) {
   csrfToken = token || null
@@ -40,6 +47,9 @@ export async function api(path, { method = 'GET', body, rawBody, headers = {}, s
   const finalHeaders = { Accept: 'application/json', ...headers }
   if (body !== undefined) finalHeaders['Content-Type'] = 'application/json'
   if (!SAFE_METHODS.has(method) && csrfToken) finalHeaders['X-CSRF-Token'] = csrfToken
+  if (path.startsWith('/marketing') && marketingAccount && !finalHeaders['X-Marketing-Account']) {
+    finalHeaders['X-Marketing-Account'] = marketingAccount
+  }
 
   let response
   try {

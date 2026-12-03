@@ -26,6 +26,7 @@ const PAGES = {
   'marketing-posts': () => import('@/pages/marketing/PostsPage.vue'),
   'marketing-audiences': () => import('@/pages/marketing/AudiencesPage.vue'),
   'marketing-pixel': () => import('@/pages/marketing/PixelPage.vue'),
+  'marketing-clients': () => import('@/pages/marketing/ClientsPage.vue'),
 }
 
 // Itens com submenu (ex.: Marketing) viram uma rota por filho.

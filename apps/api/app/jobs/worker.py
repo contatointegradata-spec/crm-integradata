@@ -81,23 +81,42 @@ async def automation_schedule(ctx: dict[str, Any]) -> dict[str, int]:
 
 
 async def sync_meta(ctx: dict[str, Any]) -> dict[str, int]:
-    """A cada hora: copia campanhas e métricas da Meta (se estiver conectada)."""
-    from app.core.errors import AppError
-    from app.modules.marketing.service import get_connection, sync
+    """A cada hora: copia campanhas e métricas da Meta de cada conta (Integradata e clientes)."""
+    from sqlalchemy import select
 
+    from app.core.errors import AppError
+    from app.modules.marketing.accounts import use_account
+    from app.modules.marketing.models import MarketingAccount, MetaConnection
+    from app.modules.marketing.service import sync
+
+    total: dict[str, int] = {}
     async with get_sessionmaker()() as db:
-        conn = await get_connection(db)
-        if conn is None or not conn.ad_account_id:
-            return {}
-        try:
-            result = await sync(db)
-        except AppError as exc:
-            logger.warning("sincronização da Meta falhou", extra={"error": exc.message})
-            result = {}
-        await db.commit()
-    if result:
-        logger.info("Meta sincronizada", extra=result)
-    return result
+        rows = (
+            await db.execute(
+                select(MetaConnection.account_id)
+                .join(MarketingAccount, MarketingAccount.id == MetaConnection.account_id)
+                .where(
+                    MetaConnection.ad_account_id.is_not(None),
+                    MarketingAccount.archived_at.is_(None),
+                )
+            )
+        ).scalars()
+        for account_id in list(rows):
+            with use_account(account_id):
+                try:
+                    result = await sync(db)
+                except AppError as exc:
+                    logger.warning(
+                        "sincronização da Meta falhou",
+                        extra={"error": exc.message, "account": str(account_id)},
+                    )
+                    result = {}
+            await db.commit()
+            for key, value in result.items():
+                total[key] = total.get(key, 0) + value
+    if total:
+        logger.info("Meta sincronizada", extra=total)
+    return total
 
 
 async def send_capi(ctx: dict[str, Any]) -> dict[str, int]:

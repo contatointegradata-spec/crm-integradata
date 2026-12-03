@@ -18,6 +18,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import CampaignWizard from '@/features/marketing/CampaignWizard.vue'
 import { deliveryOf, fmtInt, OBJECTIVES } from '@/features/marketing/constants'
+import { useMarketingAccounts } from '@/composables/useMarketingAccounts'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatBRL, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -93,6 +94,8 @@ function onCreated(campaign) {
 }
 const managerUrl = (id) =>
   `https://adsmanager.facebook.com/adsmanager/manage/campaigns?selected_campaign_ids=${id}`
+// Conta escolhida no topo (Integradata ou cliente de tráfego)
+const { connectRoute } = useMarketingAccounts()
 </script>
 
 <template>
@@ -130,7 +133,7 @@ const managerUrl = (id) =>
         description="As campanhas aparecem aqui depois de conectar a conta de anúncios."
       >
         <RouterLink
-          :to="{ name: 'settings', query: { secao: 'integracoes' } }"
+          :to="connectRoute"
           class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm text-white hover:bg-brand-hover"
         >
           Conectar a Meta

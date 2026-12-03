@@ -195,7 +195,7 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 - [x] **Fase 2 — Pipeline e Contratos:** kanban, forecast, templates, PDF, alertas, parcelas, MRR
 - [x] **Fase 3 — Captura e Integrações:** webhooks de captura (log, reprocessar, idempotência), API Keys,
   webhooks de saída (HMAC + retentativas), n8n, formulários embutíveis, automações, relatórios, auditoria
-- [x] **Marketing (Meta):** dashboard com ROAS real, campanhas com os 6 objetivos da Meta (site, WhatsApp, Messenger, Direct, ligações, app, vídeo, carrossel), públicos de remarketing/semelhantes, pixel + Conversions API, publicações FB/IG agendadas e Lead Ads ([guia](docs/meta.md))
+- [x] **Marketing (Meta):** dashboard com ROAS real, campanhas com os 6 objetivos da Meta (site, WhatsApp, Messenger, Direct, ligações, app, vídeo, carrossel), públicos de remarketing/semelhantes, pixel + Conversions API, publicações FB/IG agendadas, Lead Ads e **clientes de tráfego** (contas separadas, relatório PDF/link, alertas) ([guia](docs/meta.md))
 - [x] **Fase 4 — MCP e Busca de leads com IA** ([MCP](docs/mcp.md) · [busca de leads](docs/leads.md))
 - [x] **Fase 5 — Endurecimento e deploy:** cabeçalhos de segurança no Caddy, backup diário automático
   (com cópia externa opcional via rclone), documentação dentro do CRM (menu **Documentação**, `G D`) e

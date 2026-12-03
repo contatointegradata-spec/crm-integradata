@@ -515,3 +515,26 @@ Meta por `file_url` (a Meta baixa da URL pública com token aleatório), esperan
 antes de criar o anúncio. Publicações orgânicas continuam só com imagem.
 **Por quê:** evita upload em partes pelo backend; o nginx precisa liberar 120 MB nessa rota.
 
+## ADR-055 — Clientes de tráfego como contas de marketing, escopo por ContextVar
+
+**Decisão:** `marketing_accounts` (casa + clientes opt-in, ligados a uma empresa). Cada conexão
+Meta, mídia, publicação e evento de lead pertence a uma conta. A conta vem do header
+`X-Marketing-Account` e fica num `ContextVar` (`use_account` no worker e no webhook), em vez de
+um parâmetro em cada função.
+**Por quê:** reaproveita todo o módulo de marketing sem duplicar telas nem services; a migração
+cria a conta da casa e preenche os dados existentes, então nada muda para quem não usa clientes.
+
+## ADR-056 — Leads do Lead Ads de clientes não entram no CRM
+
+**Decisão:** leads de páginas de clientes ficam em `meta_lead_events.data` e saem pelo evento de
+webhook `marketing.client_lead`; não viram contatos nem entram no funil da Integradata. CAPI e
+lista de clientes continuam só da casa.
+**Por quê:** o CRM é da Integradata; o lead pertence ao cliente, e o n8n entrega onde ele quiser.
+
+## ADR-057 — Relatório do cliente por link público com token
+
+**Decisão:** o mesmo HTML autocontido serve para o PDF (WeasyPrint) e para
+`/marketing/report/{token}` (token aleatório de 32 caracteres, trocável e revogável, `noindex`,
+só números da Meta da conta).
+**Por quê:** o cliente acompanha sem login e sem acesso ao CRM; trocar o token corta o acesso.
+

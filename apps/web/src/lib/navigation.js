@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Briefcase,
   Crosshair,
   Building2,
   CalendarDays,
@@ -154,6 +155,14 @@ export const NAV_ITEMS = [
         icon: Crosshair,
         phase: 5,
         description: 'Pixel do site e Conversions API: leads e vendas do CRM contam na Meta.',
+      },
+      {
+        name: 'marketing-clients',
+        path: '/marketing/clientes',
+        label: 'Clientes de tráfego',
+        icon: Briefcase,
+        phase: 5,
+        description: 'Contas dos clientes que você gerencia: números, alertas e relatório.',
       },
     ],
   },

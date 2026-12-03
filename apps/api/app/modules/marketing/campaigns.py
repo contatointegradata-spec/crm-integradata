@@ -50,7 +50,9 @@ from app.modules.marketing.models import (
     MetaInsightDaily,
 )
 from app.modules.marketing.service import (
+    campaign_ids,
     client_for,
+    get_connection,
     parse_time,
     require_connection,
     to_minor,
@@ -71,7 +73,10 @@ __all__ = ["GOALS", "IG_GOALS", "PAGE_GOALS"]
 
 
 async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any]]:
+    """Campanhas da conta de anúncios da conta de marketing atual (com números do período)."""
     since = today_local() - timedelta(days=days - 1)
+    conn = await get_connection(db)
+    ids = campaign_ids(conn)
     spend_rows = (
         await db.execute(
             select(
@@ -82,7 +87,7 @@ async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any
                 func.sum(MetaInsightDaily.leads),
                 func.sum(MetaInsightDaily.messages),
             )
-            .where(MetaInsightDaily.day >= since)
+            .where(MetaInsightDaily.day >= since, MetaInsightDaily.campaign_external_id.in_(ids))
             .group_by(MetaInsightDaily.campaign_external_id)
         )
     ).all()
@@ -90,9 +95,9 @@ async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any
     adset_counts = dict(
         (
             await db.execute(
-                select(MetaAdSet.campaign_external_id, func.count()).group_by(
-                    MetaAdSet.campaign_external_id
-                )
+                select(MetaAdSet.campaign_external_id, func.count())
+                .where(MetaAdSet.campaign_external_id.in_(ids))
+                .group_by(MetaAdSet.campaign_external_id)
             )
         )
         .tuples()
@@ -101,9 +106,9 @@ async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any
     ad_counts = dict(
         (
             await db.execute(
-                select(MetaAd.campaign_external_id, func.count()).group_by(
-                    MetaAd.campaign_external_id
-                )
+                select(MetaAd.campaign_external_id, func.count())
+                .where(MetaAd.campaign_external_id.in_(ids))
+                .group_by(MetaAd.campaign_external_id)
             )
         )
         .tuples()
@@ -112,7 +117,9 @@ async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any
     out = []
     for c in (
         await db.execute(
-            select(MetaCampaign).order_by(MetaCampaign.created_time.desc().nulls_last())
+            select(MetaCampaign)
+            .where(MetaCampaign.external_id.in_(ids))
+            .order_by(MetaCampaign.created_time.desc().nulls_last())
         )
     ).scalars():
         s = stats.get(c.external_id, (0, 0, 0, 0, 0))
@@ -132,7 +139,13 @@ async def list_campaigns(db: AsyncSession, days: int = 30) -> list[dict[str, Any
 
 
 async def get_campaign(db: AsyncSession, external_id: str) -> MetaCampaign:
-    found = await db.scalar(select(MetaCampaign).where(MetaCampaign.external_id == external_id))
+    conn = await get_connection(db)
+    found = await db.scalar(
+        select(MetaCampaign).where(
+            MetaCampaign.external_id == external_id,
+            MetaCampaign.external_id.in_(campaign_ids(conn)),
+        )
+    )
     if found is None:
         raise AppError(404, "not_found", "Campanha não encontrada (sincronize com a Meta).")
     return found
@@ -205,7 +218,13 @@ async def set_adset_budget(
 
 
 async def get_adset(db: AsyncSession, external_id: str) -> MetaAdSet:
-    found = await db.scalar(select(MetaAdSet).where(MetaAdSet.external_id == external_id))
+    conn = await get_connection(db)
+    found = await db.scalar(
+        select(MetaAdSet).where(
+            MetaAdSet.external_id == external_id,
+            MetaAdSet.campaign_external_id.in_(campaign_ids(conn)),
+        )
+    )
     if found is None:
         raise AppError(404, "not_found", "Conjunto de anúncios não encontrado.")
     return found

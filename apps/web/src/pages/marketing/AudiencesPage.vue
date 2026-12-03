@@ -19,6 +19,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import CampaignWizard from '@/features/marketing/CampaignWizard.vue'
 import { fmtInt } from '@/features/marketing/constants'
+import { useMarketingAccounts } from '@/composables/useMarketingAccounts'
 import { marketingApi, tagsApi } from '@/lib/crm'
 import { errorMessage, formatDateTime } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
@@ -163,6 +164,8 @@ const sizeOf = (a) => {
   if (a.size_lower <= 1000 && (a.size_upper ?? 0) <= 1000) return 'menos de 1.000'
   return `${fmtInt(a.size_lower)}–${fmtInt(a.size_upper ?? a.size_lower)}`
 }
+// Conta escolhida no topo (Integradata ou cliente de tráfego)
+const { isHouse, connectRoute } = useMarketingAccounts()
 </script>
 
 <template>
@@ -218,7 +221,7 @@ const sizeOf = (a) => {
         description="Os públicos ficam na conta de anúncios da Meta."
       >
         <RouterLink
-          :to="{ name: 'settings', query: { secao: 'integracoes' } }"
+          :to="connectRoute"
           class="inline-flex h-9 items-center rounded-md bg-brand px-4 text-sm text-white hover:bg-brand-hover"
         >
           Conectar a Meta
@@ -301,7 +304,9 @@ const sizeOf = (a) => {
           <legend class="mb-2 text-[13px] text-muted">Tipo</legend>
           <div class="grid gap-2">
             <label
-              v-for="k in ['page', 'instagram', 'website', 'customer_list', 'lookalike']"
+              v-for="k in ['page', 'instagram', 'website', 'customer_list', 'lookalike'].filter(
+                (k) => isHouse || k !== 'customer_list',
+              )"
               :key="k"
               class="cursor-pointer rounded-lg border px-3 py-2 transition-colors duration-fast"
               :class="

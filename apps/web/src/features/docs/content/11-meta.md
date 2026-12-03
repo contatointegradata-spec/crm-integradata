@@ -60,41 +60,82 @@ Nos leads do Lead Ads isso é automático.
 [Marketing › Campanhas](/marketing/campanhas): lista com os números dos últimos 30 dias, detalhe
 com conjuntos e anúncios, **Ativar/Pausar** e **orçamento diário**.
 
-**Nova campanha** abre o assistente em 5 passos: objetivo › público › orçamento › anúncio ›
-revisão (com a **prévia oficial da Meta**). Objetivos disponíveis:
+**Nova campanha** abre o assistente em 6 passos, iguais aos do Gerenciador de Anúncios:
+**objetivo › conversão › público › orçamento › anúncio › revisão** (com a prévia oficial da Meta).
 
-| Objetivo no CRM                    | Onde roda            | Bom para                                                                     |
-| ---------------------------------- | -------------------- | ---------------------------------------------------------------------------- |
-| Receber mensagens no WhatsApp      | Facebook e Instagram | Serviço local: o anúncio abre conversa no WhatsApp (a IA do fluxo 02 atende) |
-| Gerar cadastros (leads)            | Facebook e Instagram | Formulário instantâneo; cada lead entra no CRM                               |
-| Levar pessoas ao site              | Facebook e Instagram | Landing page com formulário do CRM                                           |
-| Ser conhecido na região            | Facebook e Instagram | Alcance máximo pelo menor custo                                              |
-| **Ganhar seguidores na Página**    | Só Facebook          | Página nova ganhar curtidas e prova social                                   |
-| **Turbinar uma publicação**        | Facebook e Instagram | Mais alcance e engajamento num post já publicado pelo CRM                    |
-| **Receber mensagens no Messenger** | Só Facebook          | Conversa no Messenger da Página                                              |
-| **Receber mensagens no Direct**    | Só Instagram         | Conversa no Direct do Instagram                                              |
-| **Visitas ao perfil do Instagram** | Só Instagram         | Levar gente ao perfil para seguir                                            |
+**1. Objetivo** (os 6 da Meta) e **2. onde a conversão acontece**:
+
+| Objetivo        | Onde a conversão acontece                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| Reconhecimento  | Alcance na região                                                                            |
+| Tráfego         | Site, WhatsApp, Messenger, perfil do Instagram, ligações                                     |
+| Engajamento     | WhatsApp, Messenger, Direct, visualizações de vídeo, turbinar post, curtidas, site, ligações |
+| Leads           | Formulário instantâneo, site (pixel), WhatsApp, Messenger, Direct, ligações                  |
+| Promoção do app | Instalações do app (link da loja)                                                            |
+| Vendas          | Site (pixel), WhatsApp, Messenger, Direct, ligações                                          |
+
+Em cada destino dá para escolher a **meta de desempenho** (ex.: conversões, cliques, alcance,
+ThruPlay) e, no site, o **evento do pixel** (Compra, Lead, Cadastro...). Vendas e Leads no site
+precisam do [pixel](/marketing/pixel).
+
+**3. Público:** cidades com raio, idade, gênero, **interesses** (busca oficial da Meta) e
+**públicos personalizados** para incluir ou excluir. Com **Público Advantage+** ligado, idade e
+interesses viram sugestão; desligado, o anúncio vai só para quem você escolheu (use em remarketing).
+
+**4. Orçamento:** **posicionamentos** Advantage+ (recomendado) ou manuais (Facebook, Instagram,
+Messenger, Audience Network, Threads; Messenger exige Facebook e Threads exige Instagram),
+orçamento **diário** ou **total do período** (com data de fim) e **limite de custo** opcional.
+
+**5. Anúncio:** imagem única, **carrossel** (2 a 10 imagens) ou **vídeo** (MP4/MOV até 100 MB,
+com capa opcional; a Meta processa o vídeo antes de criar o anúncio). No turbinar, escolha o post.
 
 Regras de segurança:
 
 - **Tudo é criado PAUSADO.** Nada é cobrado até você clicar em **Ativar**.
-- Orçamento mínimo de R$ 6,00 por dia. A Meta só deixa mudar o orçamento de um conjunto 4 vezes por
-  hora.
-- Público: cidades com raio em km (ou Brasil inteiro) e faixa de idade como sugestão (Público
-  Advantage+ da Meta).
+- Orçamento mínimo de R$ 6,00 por dia (no total do período, R$ 6,00 × dias).
 - Se alguma etapa der erro, o CRM desfaz o que criou e mostra a mensagem da Meta.
-- Objetivos que pedem vídeo, pixel de vendas ou app ficam para o Gerenciador de Anúncios da Meta.
-  As campanhas criadas lá também aparecem no CRM depois da sincronização.
+- Catálogo (Advantage+ catálogo) e campanhas de app com SDK continuam no Gerenciador da Meta; as
+  métricas aparecem no CRM depois da sincronização.
+
+### Públicos (remarketing)
+
+[Marketing › Públicos](/marketing/publicos): crie públicos na conta de anúncios sem sair do CRM.
+
+| Tipo                   | Quem entra                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| Interagiu com a Página | Curtiu, comentou, mandou mensagem, clicou... (até 365 dias)                          |
+| Interagiu no Instagram | Visitou o perfil, interagiu com post/anúncio, mandou Direct (até 365 dias)           |
+| Visitou o site         | Quem disparou o pixel (todas as páginas, uma URL ou um evento; até 180 dias)         |
+| Contatos do CRM        | Lista de clientes (opcionalmente só uma tag), enviada **em hash**; opt-out nunca vai |
+| Semelhante (lookalike) | Parecidos com outro público, de 1% a 10% do Brasil                                   |
+
+O botão **Anunciar** abre o assistente já com o público incluído. **Sincronizar** traz também os
+públicos criados no Gerenciador. A lista do CRM pode ser **reenviada** quando entrarem clientes.
+Na primeira vez a Meta pede para aceitar os termos de públicos personalizados (o erro traz o link).
+
+### Pixel e Conversions API
+
+[Marketing › Pixel e conversões](/marketing/pixel):
+
+1. Escolha ou crie o **pixel** da conta de anúncios e cole o código no `<head>` do site.
+2. Ligue a **Conversions API**: o CRM avisa a Meta quando um **lead entra** (Lead), chega em
+   **Qualificado** (QualifiedLead) e quando a oportunidade é **ganha** (Purchase, com valor).
+   Assim as campanhas de Leads e Vendas aprendem com resultado real, não só com cliques.
+3. Para testar, cole o código de **Testar eventos** do Gerenciador de Eventos e clique em
+   **Enviar evento de teste**. Apague o código depois.
+
+Só vão dados em hash (SHA-256). Contatos com opt-out (LGPD) nunca são enviados. Os envios saem a
+cada minuto e tentam de novo se a Meta falhar.
 
 ### Roteiro sugerido para Página nova
 
-1. Publique 3 a 6 posts pelo CRM (apresentação, serviços, prova social) para a Página não estar
-   vazia.
-2. Campanha **Ganhar seguidores na Página**, R$ 10 a R$ 20 por dia, região de atuação, por 5 a 7
-   dias.
-3. **Turbine** o post que mais engajou.
-4. Em seguida, **WhatsApp** ou **Cadastros** para gerar oportunidades: os leads entram no CRM e o
-   follow-up cuida do resto.
+1. Publique 3 a 6 posts pelo CRM (apresentação, serviços, prova social).
+2. **Engajamento** (curtidas, vídeo ou turbinar) na região, R$ 10 a R$ 20 por dia, por 1 a 2
+   semanas.
+3. Em **Públicos**, crie "Interagiu com a Página/Instagram – 60 dias".
+4. **Leads** ou **Vendas** (WhatsApp, formulário ou site) só para esse público, com o Público
+   Advantage+ desligado. Os leads entram no CRM e o follow-up cuida do resto.
+5. Com clientes no CRM, crie a **lista do CRM** e um **semelhante 1%** para escalar.
 
 ### Publicações
 

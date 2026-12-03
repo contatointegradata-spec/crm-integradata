@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,6 +53,13 @@ class MetaConnection(UUIDPkMixin, TimestampMixin, Base):
     ig_user_id: Mapped[str | None] = mapped_column(String(40))
     ig_username: Mapped[str | None] = mapped_column(String(100))
     leadgen_subscribed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Pixel da conta de anúncios (metas de conversão no site e Conversions API).
+    pixel_id: Mapped[str | None] = mapped_column(String(40))
+    pixel_name: Mapped[str | None] = mapped_column(String(200))
+    # Conversions API: o CRM envia Lead / Lead qualificado / Compra para o pixel.
+    capi_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # Código de teste da aba "Testar eventos" do Gerenciador de Eventos (não é segredo).
+    capi_test_code: Mapped[str | None] = mapped_column(String(40))
 
     status: Mapped[str] = mapped_column(String(20), default="connected")  # connected | error
     last_error: Mapped[str | None] = mapped_column(Text)
@@ -162,6 +170,10 @@ class MediaAsset(UUIDPkMixin, TimestampMixin, Base):
     size_bytes: Mapped[int] = mapped_column(Integer)
     # Hash da imagem na conta de anúncios (adimages), quando já foi usada num anúncio.
     ad_image_hash: Mapped[str | None] = mapped_column(String(64))
+    # "image" (JPEG) ou "video" (MP4, só para anúncios). Vídeo fica como {token}.mp4.
+    kind: Mapped[str] = mapped_column(String(10), default="image", server_default="image")
+    # ID do vídeo na conta de anúncios (advideos), quando já foi enviado à Meta.
+    meta_video_id: Mapped[str | None] = mapped_column(String(40))
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
@@ -192,3 +204,54 @@ class SocialPost(UUIDPkMixin, TimestampMixin, Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
+
+
+AUDIENCE_KINDS = ("page", "instagram", "website", "video", "customer_list", "lookalike", "other")
+
+
+class MetaAudience(UUIDPkMixin, TimestampMixin, Base):
+    """Público personalizado / semelhante da conta de anúncios (espelho + como foi criado).
+
+    `source` guarda os parâmetros usados pelo CRM (ex.: {"tag_id": ..., "retention_days": 30}),
+    para "Atualizar" a lista de clientes ou recriar. Públicos criados no Gerenciador aparecem
+    com kind "other" depois da sincronização.
+    """
+
+    __tablename__ = "meta_audiences"
+
+    external_id: Mapped[str] = mapped_column(String(40), unique=True)
+    ad_account_id: Mapped[str] = mapped_column(String(40), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(20), default="other")
+    subtype: Mapped[str | None] = mapped_column(String(40))
+    description: Mapped[str | None] = mapped_column(Text)
+    size_lower: Mapped[int | None] = mapped_column(Integer)
+    size_upper: Mapped[int | None] = mapped_column(Integer)
+    delivery_status: Mapped[str | None] = mapped_column(String(200))
+    source: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    created_in_crm: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_upload_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_upload_count: Mapped[int | None] = mapped_column(Integer)
+    synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MetaCapiEvent(UUIDPkMixin, TimestampMixin, Base):
+    """Fila de saída da Conversions API (mesmo padrão dos webhooks: nada se perde).
+
+    `payload` já vai no formato da Meta, com os dados pessoais em SHA-256. `event_id` permite
+    à Meta descartar duplicados (mesmo evento enviado pelo pixel do site e pelo CRM).
+    """
+
+    __tablename__ = "meta_capi_events"
+
+    event_name: Mapped[str] = mapped_column(String(60))
+    event_id: Mapped[str] = mapped_column(String(80), unique=True)
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("contacts.id", ondelete="SET NULL"), index=True
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    status: Mapped[str] = mapped_column(String(10), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)

@@ -56,6 +56,10 @@ bash /root/setup-crm-nginx.sh https
 
 Até o primeiro deploy, `https://crm.integradata.app.br` responde **502**, o que é normal.
 
+> **Vídeos em anúncios (até 100 MB):** o script libera 120 MB só na rota
+> `/api/v1/marketing/media`. Instalações feitas antes dessa mudança precisam rodar de novo
+> `bash /root/setup-crm-nginx.sh https` (com o script atualizado copiado para `/root/`).
+
 ### 3. Secrets e variables no GitHub
 
 Repositório do CRM → **Settings → Secrets and variables → Actions**:

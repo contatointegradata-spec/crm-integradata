@@ -1,21 +1,26 @@
 <script setup>
 /**
- * Assistente "Nova campanha": perguntas simples que o back-end traduz para a Meta
- * (campanha → conjunto → criativo → anúncio). Tudo é criado PAUSADO: depois de conferir no
- * CRM (ou no Gerenciador), é só clicar em "Ativar".
+ * Assistente "Nova campanha", na mesma ordem do Gerenciador de Anúncios da Meta:
+ * 1. Objetivo (Reconhecimento, Tráfego, Engajamento, Leads, Promoção do app, Vendas)
+ * 2. Local da conversão (site, WhatsApp, Messenger, Direct, ligações, formulário...) + meta de
+ *    desempenho (o que a Meta otimiza)
+ * 3. Público (cidades, idade, gênero, interesses, públicos de remarketing)
+ * 4. Posicionamentos e orçamento
+ * 5. Anúncio (imagem, carrossel, vídeo ou publicação existente)
+ * 6. Revisão e prévia oficial da Meta
+ *
+ * O catálogo vem do back-end (GET /marketing/goals), então a tela nunca oferece algo que a API
+ * não sabe criar. Tudo nasce PAUSADO: nada é cobrado até clicar em "Ativar".
  */
 import { useMutation, useQuery } from '@tanstack/vue-query'
 import {
-  AtSign,
-  Flame,
-  Globe,
-  Instagram,
+  Filter,
   MapPin,
-  MessageCircle,
-  MessagesSquare,
   Megaphone,
-  ThumbsUp,
-  UserPlus,
+  MessagesSquare,
+  MousePointerClick,
+  ShoppingBag,
+  Smartphone,
   X,
 } from 'lucide-vue-next'
 import { computed, reactive, ref, watch } from 'vue'
@@ -32,84 +37,65 @@ import ImagePicker from '@/features/marketing/ImagePicker.vue'
 import { marketingApi } from '@/lib/crm'
 import { errorMessage, formatBRL } from '@/lib/format'
 
-const props = defineProps({ open: { type: Boolean, default: false } })
+const props = defineProps({
+  open: { type: Boolean, default: false },
+  /** Objetivo já escolhido ao abrir (ex.: atalho "Remarketing" na tela de Públicos). */
+  initialGoal: { type: String, default: '' },
+  /** Públicos já incluídos ao abrir (IDs da Meta). */
+  initialAudiences: { type: Array, default: () => [] },
+})
 const emit = defineEmits(['close', 'created'])
 const toast = useToast()
 
-const GOALS = [
-  {
-    key: 'whatsapp',
-    icon: MessageCircle,
-    title: 'Receber mensagens no WhatsApp',
-    text: 'O anúncio abre uma conversa com a sua empresa. Ideal para serviço local.',
-  },
-  {
-    key: 'leads',
-    icon: UserPlus,
-    title: 'Gerar cadastros (leads)',
-    text: 'Formulário dentro do Facebook/Instagram. Cada lead entra direto no CRM.',
-  },
-  {
-    key: 'traffic',
-    icon: Globe,
-    title: 'Levar pessoas ao site',
-    text: 'Cliques para uma página (ex.: landing page com formulário do CRM).',
-  },
-  {
-    key: 'awareness',
-    icon: Megaphone,
-    title: 'Ser conhecido na região',
-    text: 'Alcançar o máximo de pessoas pelo menor custo.',
-  },
-  {
-    key: 'page_likes',
-    icon: ThumbsUp,
-    title: 'Ganhar seguidores na Página',
-    text: 'Curtidas na Página do Facebook. Bom para Página nova ganhar prova social.',
-  },
-  {
-    key: 'post_engagement',
-    icon: Flame,
-    title: 'Turbinar uma publicação',
-    text: 'Mais curtidas, comentários e compartilhamentos num post que já está na Página.',
-  },
-  {
-    key: 'messenger',
-    icon: MessagesSquare,
-    title: 'Receber mensagens no Messenger',
-    text: 'O anúncio abre uma conversa no Messenger da Página (só Facebook).',
-  },
-  {
-    key: 'instagram_direct',
-    icon: AtSign,
-    title: 'Receber mensagens no Direct',
-    text: 'O anúncio abre uma conversa no Direct do Instagram (só Instagram).',
-  },
-  {
-    key: 'instagram_profile',
-    icon: Instagram,
-    title: 'Visitas ao perfil do Instagram',
-    text: 'Leva as pessoas ao seu perfil para seguir e ver o conteúdo (só Instagram).',
-  },
-]
-// Objetivos que só existem num canal: o back-end força os mesmos posicionamentos.
-const FIXED_PLATFORMS = {
-  page_likes: ['facebook'],
-  messenger: ['facebook'],
-  instagram_direct: ['instagram'],
-  instagram_profile: ['instagram'],
+const OBJECTIVE_ICONS = {
+  awareness: Megaphone,
+  traffic: MousePointerClick,
+  engagement: MessagesSquare,
+  leads: Filter,
+  app: Smartphone,
+  sales: ShoppingBag,
 }
-const PLATFORM_LABEL = { facebook: 'Facebook', instagram: 'Instagram' }
-const fixedPlatforms = computed(() => FIXED_PLATFORMS[form.goal] ?? null)
+const STEPS = ['Objetivo', 'Conversão', 'Público', 'Orçamento', 'Anúncio', 'Revisão']
+const NEED_LABEL = {
+  page: 'Página',
+  ig: 'Instagram ligado',
+  link: 'link',
+  form: 'formulário',
+  pixel: 'pixel',
+  phone: 'telefone',
+  app: 'app',
+  video: 'vídeo',
+  post: 'publicação',
+}
+
+const catalog = useQuery({
+  queryKey: ['marketing', 'goals'],
+  queryFn: marketingApi.goals,
+  staleTime: Infinity,
+  enabled: () => props.open,
+})
+const connection = useQuery({
+  queryKey: ['marketing', 'connection'],
+  queryFn: marketingApi.connection,
+  enabled: () => props.open,
+})
+const objectives = computed(() => catalog.data.value?.objectives ?? [])
+const goalsOf = (group) => (catalog.data.value?.goals ?? []).filter((g) => g.group === group)
+const goal = computed(() => (catalog.data.value?.goals ?? []).find((g) => g.key === form.goal))
+const needs = computed(() => new Set(goal.value?.needs ?? []))
+const fixedPlatforms = computed(() => goal.value?.platforms ?? null)
 const isBoost = computed(() => form.goal === 'post_engagement')
-const CTAS = [
-  { value: 'LEARN_MORE', label: 'Saiba mais' },
-  { value: 'CONTACT_US', label: 'Fale conosco' },
-  { value: 'GET_QUOTE', label: 'Solicitar orçamento' },
-  { value: 'SIGN_UP', label: 'Cadastre-se' },
-  { value: 'SHOP_NOW', label: 'Comprar agora' },
-]
-const STEPS = ['Objetivo', 'Público', 'Orçamento', 'Anúncio', 'Revisão']
+const placementLabel = (k) =>
+  (catalog.data.value?.placements ?? []).find((p) => p.key === k)?.label ?? k
+const linkCtas = computed(() =>
+  (catalog.data.value?.ctas ?? []).map((c) => ({ value: c.key, label: c.label })),
+)
+const pixelEvents = computed(() =>
+  (catalog.data.value?.pixel_events ?? []).map((e) => ({ value: e.key, label: e.label })),
+)
+const optimizationOptions = computed(() =>
+  (goal.value?.optimizations ?? []).map((o) => ({ value: o.key, label: o.label })),
+)
 
 const step = ref(0)
 const form = reactive({})
@@ -118,16 +104,38 @@ function reset() {
   previews.value = []
   Object.assign(form, {
     name: '',
-    goal: 'whatsapp',
+    objective: 'engagement',
+    goal: props.initialGoal || 'whatsapp',
+    optimization: null,
+    pixel_event: null,
+    phone: '',
+    app_id: '',
+    app_store_url: '',
     cities: [],
     age_min: 18,
     age_max: 65,
-    facebook: true,
-    instagram: true,
+    genders: 'all',
+    advantage_audience: true,
+    interests: [],
+    custom_audiences: [...props.initialAudiences],
+    excluded_audiences: [],
+    placement_mode: 'auto',
+    placements: {
+      facebook: true,
+      instagram: true,
+      messenger: false,
+      audience_network: false,
+      threads: false,
+    },
+    budget_type: 'daily',
     daily_budget: '20.00',
+    lifetime_budget: '300.00',
+    cost_cap: '',
     start: '',
     end: '',
+    format: 'single',
     media: [],
+    cover: [],
     primary_text: '',
     headline: '',
     description: '',
@@ -136,31 +144,58 @@ function reset() {
     lead_form_id: null,
     post_id: null,
   })
+  if (props.initialAudiences.length) form.advantage_audience = false
+  const g = catalog.data.value?.goals.find((x) => x.key === form.goal)
+  if (g) form.objective = g.group
 }
 watch(
   () => props.open,
   (o) => o && reset(),
   { immediate: true },
 )
+// O objetivo inicial define o grupo quando o catálogo chega.
+watch(
+  () => catalog.data.value,
+  (data) => {
+    const g = data?.goals.find((x) => x.key === form.goal)
+    if (g) form.objective = g.group
+  },
+)
+function chooseObjective(key) {
+  form.objective = key
+  const first = goalsOf(key)[0]
+  if (first && goal.value?.group !== key) chooseGoal(first.key)
+}
+function chooseGoal(key) {
+  form.goal = key
+  form.optimization = null
+  form.pixel_event = null
+  if (isBoost.value) form.format = 'post'
+  else if (form.format === 'post') form.format = 'single'
+  if (needs.value.has('video')) form.format = 'video'
+}
 
-// Cidades (busca na Meta, com espera para não chamar a cada tecla)
+// --- Cidades e interesses (busca na Meta, com espera para não chamar a cada tecla) ---
+function debounced(fn, ms = 350) {
+  let t = null
+  return (...args) => {
+    clearTimeout(t)
+    t = setTimeout(() => fn(...args), ms)
+  }
+}
 const cityQuery = ref('')
 const cityResults = ref([])
-let timer = null
-watch(cityQuery, (q) => {
-  clearTimeout(timer)
-  if (q.trim().length < 2) {
-    cityResults.value = []
-    return
-  }
-  timer = setTimeout(async () => {
+watch(
+  cityQuery,
+  debounced(async (q) => {
+    if (q.trim().length < 2) return (cityResults.value = [])
     try {
       cityResults.value = await marketingApi.geo(q.trim())
     } catch (err) {
       toast.error(errorMessage(err))
     }
-  }, 350)
-})
+  }),
+)
 function addCity(c) {
   if (!form.cities.some((x) => x.key === c.key)) {
     form.cities.push({ key: c.key, name: `${c.name} - ${c.region ?? ''}`, radius_km: 15 })
@@ -168,13 +203,53 @@ function addCity(c) {
   cityQuery.value = ''
   cityResults.value = []
 }
+const interestQuery = ref('')
+const interestResults = ref([])
+watch(
+  interestQuery,
+  debounced(async (q) => {
+    if (q.trim().length < 2) return (interestResults.value = [])
+    try {
+      interestResults.value = await marketingApi.interests(q.trim())
+    } catch (err) {
+      toast.error(errorMessage(err))
+    }
+  }),
+)
+function addInterest(i) {
+  if (!form.interests.some((x) => x.id === i.id)) form.interests.push({ id: i.id, name: i.name })
+  interestQuery.value = ''
+  interestResults.value = []
+}
+const sizeLabel = (i) =>
+  i.size_lower
+    ? `${(i.size_lower / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mi+`
+    : ''
 
+// --- Dados auxiliares ---
+const audiences = useQuery({
+  queryKey: ['marketing', 'audiences'],
+  queryFn: marketingApi.audiences,
+  enabled: () => props.open,
+})
+const audienceOptions = computed(() =>
+  (audiences.data.value ?? []).map((a) => ({ value: a.external_id, label: a.name })),
+)
+const audienceName = (id) =>
+  (audiences.data.value ?? []).find((a) => a.external_id === id)?.name ?? id
+function toggleAudience(list, id) {
+  const i = form[list].indexOf(id)
+  if (i >= 0) form[list].splice(i, 1)
+  else if (id) form[list].push(id)
+}
 const leadForms = useQuery({
   queryKey: ['marketing', 'lead-forms'],
   queryFn: marketingApi.leadForms,
-  enabled: () => props.open && form.goal === 'leads',
+  enabled: () => props.open && needs.value.has('form'),
 })
-// Publicações já feitas na Página (para turbinar)
+const leadFormOptions = computed(() =>
+  (leadForms.data.value ?? []).map((f) => ({ value: f.id, label: f.name })),
+)
 const posts = useQuery({
   queryKey: ['marketing', 'posts', { status: 'published' }],
   queryFn: () => marketingApi.posts({ status: 'published' }),
@@ -190,54 +265,109 @@ const postOptions = computed(() =>
       }`,
     })),
 )
-
-const leadFormOptions = computed(() =>
-  (leadForms.data.value ?? []).map((f) => ({ value: f.id, label: f.name })),
-)
+const pixelReady = computed(() => !!connection.data.value?.pixel_id)
+const igReady = computed(() => !!connection.data.value?.ig_user_id)
 
 const days = computed(() => {
   if (!form.start || !form.end) return null
   const d = (new Date(form.end) - new Date(form.start)) / 86400000
   return d > 0 ? Math.ceil(d) : null
 })
+const chosenPlacements = computed(() =>
+  Object.entries(form.placements)
+    .filter(([, on]) => on)
+    .map(([k]) => k),
+)
 
 function body() {
   const toIso = (v) => (v ? new Date(v).toISOString() : null)
+  const isVideo = form.format === 'video'
+  const usesLinkCta = needs.value.has('link') && goal.value?.cta !== null
   return {
     name: form.name,
     goal: form.goal,
-    daily_budget: form.daily_budget,
+    optimization: form.optimization || null,
+    pixel_event: needs.value.has('pixel') ? form.pixel_event || null : null,
+    budget_type: form.budget_type,
+    daily_budget: form.budget_type === 'daily' ? form.daily_budget : null,
+    lifetime_budget: form.budget_type === 'lifetime' ? form.lifetime_budget : null,
+    cost_cap: form.cost_cap && Number(form.cost_cap) > 0 ? form.cost_cap : null,
     cities: form.cities,
     age_min: Number(form.age_min),
     age_max: Number(form.age_max),
+    genders: form.genders === 'all' ? [] : [Number(form.genders)],
+    interests: form.interests,
+    custom_audiences: form.custom_audiences,
+    excluded_audiences: form.excluded_audiences,
+    advantage_audience: form.advantage_audience,
+    placement_mode: fixedPlatforms.value ? 'manual' : form.placement_mode,
     platforms:
       fixedPlatforms.value ??
-      [form.facebook && 'facebook', form.instagram && 'instagram'].filter(Boolean),
+      (chosenPlacements.value.length ? chosenPlacements.value : ['facebook']),
     start_time: toIso(form.start),
     end_time: toIso(form.end),
-    media_id: isBoost.value ? null : form.media[0]?.id,
+    media_id: form.format === 'single' || isVideo ? (form.media[0]?.id ?? null) : null,
+    media_ids: form.format === 'carousel' ? form.media.map((m) => m.id) : [],
+    cover_id: isVideo ? (form.cover[0]?.id ?? null) : null,
     post_id: isBoost.value ? form.post_id : null,
     primary_text: isBoost.value ? '' : form.primary_text,
     headline: form.headline || null,
     description: form.description || null,
-    link: ['traffic', 'awareness'].includes(form.goal) ? form.link || null : null,
-    cta: ['traffic', 'awareness'].includes(form.goal) ? form.cta : null,
-    lead_form_id: form.goal === 'leads' ? form.lead_form_id : null,
+    link: needs.value.has('link') ? form.link || null : null,
+    cta: usesLinkCta ? form.cta : null,
+    lead_form_id: needs.value.has('form') ? form.lead_form_id : null,
+    phone: needs.value.has('phone') ? form.phone : null,
+    app_id: needs.value.has('app') ? form.app_id : null,
+    app_store_url: needs.value.has('app') ? form.app_store_url : null,
   }
 }
 
 const stepError = computed(() => {
-  if (step.value === 0 && form.name.trim().length < 3) return 'Dê um nome à campanha.'
-  if (step.value === 1 && !fixedPlatforms.value && !form.facebook && !form.instagram)
-    return 'Escolha onde anunciar.'
-  if (step.value === 1 && Number(form.age_min) > Number(form.age_max)) return 'Idade inválida.'
-  if (step.value === 2 && !(Number(form.daily_budget) >= 6)) return 'Mínimo de R$ 6,00 por dia.'
-  if (step.value === 3 && isBoost.value) return form.post_id ? '' : 'Escolha a publicação.'
-  if (step.value === 3) {
-    if (!form.media.length) return 'Escolha a imagem do anúncio.'
+  const s = step.value
+  if (s === 0 && form.name.trim().length < 3) return 'Dê um nome à campanha.'
+  if (s === 1) {
+    if (!goal.value) return 'Escolha onde a conversão acontece.'
+    if (needs.value.has('pixel') && !pixelReady.value)
+      return 'Este objetivo precisa do pixel: configure em Marketing › Pixel e conversões.'
+    if (needs.value.has('ig') && !igReady.value)
+      return 'Ligue o Instagram à Página em Configurações › Integrações.'
+    if (needs.value.has('phone') && form.phone.replace(/\D/g, '').length < 10)
+      return 'Informe o telefone com DDD.'
+    if (needs.value.has('app') && (!/^\d{5,}$/.test(form.app_id) || !form.app_store_url))
+      return 'Informe o ID do app e o link da loja.'
+  }
+  if (s === 2 && Number(form.age_min) > Number(form.age_max)) return 'Idade inválida.'
+  if (s === 3) {
+    if (!fixedPlatforms.value && form.placement_mode === 'manual') {
+      if (!chosenPlacements.value.length) return 'Escolha pelo menos um posicionamento.'
+      if (form.placements.messenger && !form.placements.facebook)
+        return 'Messenger só funciona junto com o Facebook.'
+      if (form.placements.threads && !form.placements.instagram)
+        return 'Threads só funciona junto com o Instagram.'
+    }
+    if (form.budget_type === 'daily' && !(Number(form.daily_budget) >= 6))
+      return 'Mínimo de R$ 6,00 por dia.'
+    if (form.budget_type === 'lifetime') {
+      if (!days.value) return 'Orçamento total precisa de início e fim.'
+      if (Number(form.lifetime_budget) < 6 * days.value)
+        return `Mínimo de ${formatBRL(6 * days.value)} para ${days.value} dias.`
+    }
+  }
+  if (s === 4) {
+    if (isBoost.value) return form.post_id ? '' : 'Escolha a publicação.'
+    if (form.format === 'carousel' && form.media.length < 2)
+      return 'O carrossel precisa de 2 a 10 imagens.'
+    if (form.format === 'video' && form.media[0]?.kind !== 'video')
+      return 'Envie o vídeo do anúncio.'
+    if (form.format === 'single' && !form.media.length) return 'Escolha a imagem do anúncio.'
+    if (form.format === 'single' && form.media[0]?.kind === 'video')
+      return 'Para vídeo, escolha o formato “Vídeo”.'
     if (!form.primary_text.trim()) return 'Escreva o texto do anúncio.'
-    if (['traffic', 'awareness'].includes(form.goal) && !form.link) return 'Informe o link.'
-    if (form.goal === 'leads' && !form.lead_form_id) return 'Escolha o formulário.'
+    if (needs.value.has('link') && !form.link) return 'Informe o link de destino.'
+    if (needs.value.has('form') && !form.lead_form_id) return 'Escolha o formulário.'
+    const opt = form.optimization || goal.value?.optimizations[0]?.key
+    if (['THRUPLAY', 'TWO_SECOND_CONTINUOUS_VIDEO_VIEWS'].includes(opt) && form.format !== 'video')
+      return 'A meta escolhida (visualização de vídeo) precisa de um vídeo.'
   }
   return ''
 })
@@ -253,7 +383,6 @@ function iframeSrc(html) {
   const m = /src="([^"]+)"/.exec(html ?? '')
   return m ? m[1].replaceAll('&amp;', '&') : null
 }
-
 const create = useMutation({
   mutationFn: () => marketingApi.createCampaign(body()),
   onSuccess: (campaign) => {
@@ -262,7 +391,23 @@ const create = useMutation({
   },
   onError: (err) => toast.error(errorMessage(err)),
 })
-const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
+
+const objectiveLabel = computed(
+  () => objectives.value.find((o) => o.key === form.objective)?.label ?? '',
+)
+const optimizationLabel = computed(
+  () =>
+    goal.value?.optimizations.find(
+      (o) => o.key === (form.optimization || goal.value.optimizations[0].key),
+    )?.label ?? '',
+)
+const placementSummary = computed(() =>
+  fixedPlatforms.value
+    ? fixedPlatforms.value.map(placementLabel).join(', ')
+    : form.placement_mode === 'auto'
+      ? 'Advantage+ (automático)'
+      : chosenPlacements.value.map(placementLabel).join(', '),
+)
 </script>
 
 <template>
@@ -287,40 +432,142 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
           </li>
         </ol>
 
+        <p v-if="catalog.isLoading.value" class="text-sm text-muted">Carregando objetivos…</p>
+
         <!-- 1. Objetivo -->
-        <section v-if="step === 0" class="space-y-4">
+        <section v-else-if="step === 0" class="space-y-4">
           <BaseInput
             v-model="form.name"
             label="Nome da campanha"
-            placeholder="Ex.: WhatsApp | Sites para clínicas | Dez"
+            placeholder="Ex.: Engajamento | Página nova | Dez"
             maxlength="200"
           />
           <fieldset>
-            <legend class="mb-2 text-[13px] text-muted">O que você quer que aconteça?</legend>
+            <legend class="mb-2 text-[13px] text-muted">Escolha um objetivo da campanha</legend>
             <div class="grid gap-3 sm:grid-cols-2">
               <label
-                v-for="g in GOALS"
-                :key="g.key"
+                v-for="o in objectives"
+                :key="o.key"
                 class="flex cursor-pointer gap-3 rounded-lg border p-3 transition-colors duration-fast"
                 :class="
-                  form.goal === g.key
+                  form.objective === o.key
                     ? 'border-brand bg-brand-soft'
                     : 'border-border hover:border-border-strong'
                 "
               >
-                <input v-model="form.goal" type="radio" :value="g.key" class="sr-only" />
-                <component :is="g.icon" class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                <input
+                  type="radio"
+                  :checked="form.objective === o.key"
+                  class="sr-only"
+                  @change="chooseObjective(o.key)"
+                />
+                <component
+                  :is="OBJECTIVE_ICONS[o.key]"
+                  class="mt-0.5 size-5 shrink-0"
+                  aria-hidden="true"
+                />
                 <span>
-                  <span class="block text-sm font-medium">{{ g.title }}</span>
-                  <span class="block text-xs text-muted">{{ g.text }}</span>
+                  <span class="block text-sm font-medium">{{ o.label }}</span>
+                  <span class="block text-xs text-muted">{{ o.hint }}</span>
                 </span>
               </label>
             </div>
           </fieldset>
         </section>
 
-        <!-- 2. Público -->
+        <!-- 2. Local da conversão e meta de desempenho -->
         <section v-else-if="step === 1" class="space-y-5">
+          <fieldset>
+            <legend class="mb-2 text-[13px] text-muted">
+              {{ objectiveLabel }}: onde a conversão acontece?
+            </legend>
+            <div class="grid gap-2 sm:grid-cols-2">
+              <label
+                v-for="g in goalsOf(form.objective)"
+                :key="g.key"
+                class="cursor-pointer rounded-lg border px-3 py-2.5 transition-colors duration-fast"
+                :class="
+                  form.goal === g.key
+                    ? 'border-brand bg-brand-soft'
+                    : 'border-border hover:border-border-strong'
+                "
+              >
+                <input
+                  type="radio"
+                  :checked="form.goal === g.key"
+                  class="sr-only"
+                  @change="chooseGoal(g.key)"
+                />
+                <span class="block text-sm font-medium">{{ g.label }}</span>
+                <span v-if="g.hint" class="block text-xs text-muted">{{ g.hint }}</span>
+                <span
+                  v-if="g.needs.some((n) => !['page', 'link'].includes(n))"
+                  class="mt-1 block text-[11px] text-subtle"
+                >
+                  Precisa de:
+                  {{
+                    g.needs
+                      .filter((n) => !['page', 'link'].includes(n))
+                      .map((n) => NEED_LABEL[n])
+                      .join(', ')
+                  }}
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <template v-if="goal">
+            <BaseSelect
+              v-if="optimizationOptions.length > 1"
+              v-model="form.optimization"
+              label="Meta de desempenho"
+              :options="optimizationOptions"
+              :placeholder="`Padrão: ${goal.optimizations[0].label}`"
+            />
+            <p v-else class="text-sm text-muted">
+              Meta de desempenho: <span class="text-fg">{{ goal.optimizations[0].label }}</span>
+            </p>
+
+            <div v-if="needs.has('pixel')" class="space-y-2">
+              <p
+                v-if="!pixelReady"
+                class="rounded-md bg-warning-soft px-3 py-2 text-sm text-warning-fg"
+              >
+                Escolha ou crie o pixel em
+                <RouterLink to="/marketing/pixel" class="underline"
+                  >Marketing › Pixel e conversões</RouterLink
+                >.
+              </p>
+              <BaseSelect
+                v-model="form.pixel_event"
+                label="Evento de conversão do pixel"
+                :options="pixelEvents"
+                :placeholder="`Padrão: ${pixelEvents.find((e) => e.value === goal.pixel_event)?.label ?? 'Lead'}`"
+              />
+            </div>
+            <BaseInput
+              v-if="needs.has('phone')"
+              v-model="form.phone"
+              label="Telefone para o botão “Ligar agora”"
+              placeholder="(34) 99999-0000"
+            />
+            <div v-if="needs.has('app')" class="grid gap-4 sm:grid-cols-2">
+              <BaseInput v-model="form.app_id" label="ID do app na Meta" placeholder="123456789" />
+              <BaseInput
+                v-model="form.app_store_url"
+                label="Link da loja"
+                type="url"
+                placeholder="https://play.google.com/store/apps/details?id=..."
+              />
+            </div>
+            <p v-if="needs.has('ig') && !igReady" class="text-sm text-warning-fg">
+              Ligue o Instagram à Página em Configurações › Integrações.
+            </p>
+          </template>
+        </section>
+
+        <!-- 3. Público -->
+        <section v-else-if="step === 2" class="space-y-5">
           <div>
             <BaseInput
               v-model="cityQuery"
@@ -372,7 +619,7 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
               </li>
             </ul>
           </div>
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid gap-4 sm:grid-cols-3">
             <BaseInput
               v-model="form.age_min"
               label="Idade mínima"
@@ -387,43 +634,223 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
               min="18"
               max="65"
             />
+            <BaseSelect
+              v-model="form.genders"
+              label="Gênero"
+              :options="[
+                { value: 'all', label: 'Todos' },
+                { value: '1', label: 'Homens' },
+                { value: '2', label: 'Mulheres' },
+              ]"
+            />
           </div>
-          <p class="text-xs text-muted">
-            A Meta usa a idade como sugestão (Público Advantage+) e pode ampliar para achar mais
-            resultados.
-          </p>
-          <p v-if="fixedPlatforms" class="text-xs text-muted">
-            Este objetivo só existe no
-            {{ fixedPlatforms.map((x) => PLATFORM_LABEL[x]).join(' e ') }}: o anúncio roda só lá.
-          </p>
-          <fieldset v-else>
-            <legend class="mb-2 text-[13px] text-muted">Onde anunciar</legend>
-            <div class="flex gap-6">
-              <BaseCheckbox v-model="form.facebook" label="Facebook" />
-              <BaseCheckbox v-model="form.instagram" label="Instagram" />
+
+          <div>
+            <BaseInput
+              v-model="interestQuery"
+              label="Interesses (público detalhado, opcional)"
+              placeholder="Ex.: empreendedorismo, marketing digital, odontologia"
+              autocomplete="off"
+            />
+            <ul
+              v-if="interestResults.length"
+              class="mt-1 max-h-56 overflow-auto rounded-md border border-border bg-bg shadow-popover"
+            >
+              <li v-for="i in interestResults" :key="i.id">
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-surface-muted"
+                  @click="addInterest(i)"
+                >
+                  <span>
+                    {{ i.name }}
+                    <span v-if="i.path" class="block text-xs text-muted">{{ i.path }}</span>
+                  </span>
+                  <span class="text-xs text-muted">{{ sizeLabel(i) }}</span>
+                </button>
+              </li>
+            </ul>
+            <div v-if="form.interests.length" class="mt-2 flex flex-wrap gap-2">
+              <span
+                v-for="(i, idx) in form.interests"
+                :key="i.id"
+                class="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-1 text-xs"
+              >
+                {{ i.name }}
+                <button
+                  type="button"
+                  :aria-label="`Remover ${i.name}`"
+                  class="rounded p-0.5 hover:bg-bg"
+                  @click="form.interests.splice(idx, 1)"
+                >
+                  <X class="size-3" aria-hidden="true" />
+                </button>
+              </span>
             </div>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <BaseSelect
+                :model-value="null"
+                label="Incluir públicos (remarketing)"
+                :options="audienceOptions"
+                placeholder="Adicionar público…"
+                @update:model-value="(v) => toggleAudience('custom_audiences', v)"
+              />
+              <div class="mt-2 flex flex-wrap gap-2">
+                <span
+                  v-for="id in form.custom_audiences"
+                  :key="id"
+                  class="inline-flex items-center gap-1 rounded-full bg-brand-soft px-2.5 py-1 text-xs text-brand-fg"
+                >
+                  {{ audienceName(id) }}
+                  <button
+                    type="button"
+                    class="rounded p-0.5"
+                    :aria-label="`Remover ${audienceName(id)}`"
+                    @click="toggleAudience('custom_audiences', id)"
+                  >
+                    <X class="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            </div>
+            <div>
+              <BaseSelect
+                :model-value="null"
+                label="Excluir públicos"
+                :options="audienceOptions"
+                placeholder="Excluir público…"
+                @update:model-value="(v) => toggleAudience('excluded_audiences', v)"
+              />
+              <div class="mt-2 flex flex-wrap gap-2">
+                <span
+                  v-for="id in form.excluded_audiences"
+                  :key="id"
+                  class="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-1 text-xs"
+                >
+                  {{ audienceName(id) }}
+                  <button
+                    type="button"
+                    class="rounded p-0.5"
+                    :aria-label="`Remover ${audienceName(id)}`"
+                    @click="toggleAudience('excluded_audiences', id)"
+                  >
+                    <X class="size-3" aria-hidden="true" />
+                  </button>
+                </span>
+              </div>
+            </div>
+          </div>
+          <p v-if="!audienceOptions.length" class="text-xs text-muted">
+            Crie públicos (quem interagiu, visitantes do site, clientes do CRM) em
+            <RouterLink to="/marketing/publicos" class="underline">Marketing › Públicos</RouterLink
+            >.
+          </p>
+
+          <div class="rounded-md border border-border p-3">
+            <BaseCheckbox
+              v-model="form.advantage_audience"
+              label="Público Advantage+ (a Meta pode ampliar o público para achar mais resultado)"
+            />
+            <p class="mt-1 pl-6 text-xs text-muted">
+              Ligado: idade, interesses e públicos viram sugestões. Desligado: o anúncio só aparece
+              exatamente para quem você escolheu (use em remarketing).
+            </p>
+          </div>
+        </section>
+
+        <!-- 4. Posicionamentos e orçamento -->
+        <section v-else-if="step === 3" class="space-y-5">
+          <p v-if="fixedPlatforms" class="text-sm text-muted">
+            Este objetivo roda em: {{ fixedPlatforms.map(placementLabel).join(', ') }}.
+          </p>
+          <fieldset v-else class="space-y-2">
+            <legend class="mb-1 text-[13px] text-muted">Posicionamentos</legend>
+            <label class="flex items-start gap-2 text-sm">
+              <input v-model="form.placement_mode" type="radio" value="auto" class="mt-1" />
+              <span>
+                Advantage+ (recomendado)
+                <span class="block text-xs text-muted">
+                  A Meta distribui entre Facebook, Instagram, Messenger, Threads e Audience Network
+                  onde o resultado sai mais barato.
+                </span>
+              </span>
+            </label>
+            <label class="flex items-start gap-2 text-sm">
+              <input v-model="form.placement_mode" type="radio" value="manual" class="mt-1" />
+              Manual
+            </label>
+            <div
+              v-if="form.placement_mode === 'manual'"
+              class="flex flex-wrap gap-x-6 gap-y-2 pl-6"
+            >
+              <BaseCheckbox
+                v-for="p in catalog.data.value?.placements ?? []"
+                :key="p.key"
+                v-model="form.placements[p.key]"
+                :label="p.label"
+              />
+            </div>
+          </fieldset>
+
+          <fieldset class="space-y-3">
+            <legend class="mb-1 text-[13px] text-muted">Orçamento</legend>
+            <div class="flex gap-6 text-sm">
+              <label class="flex items-center gap-2">
+                <input v-model="form.budget_type" type="radio" value="daily" /> Diário
+              </label>
+              <label class="flex items-center gap-2">
+                <input v-model="form.budget_type" type="radio" value="lifetime" /> Total do período
+              </label>
+            </div>
+            <MoneyInput
+              v-if="form.budget_type === 'daily'"
+              v-model="form.daily_budget"
+              label="Quanto investir por dia"
+            />
+            <MoneyInput
+              v-else
+              v-model="form.lifetime_budget"
+              label="Quanto investir no período todo"
+            />
+            <div class="grid gap-4 sm:grid-cols-2">
+              <BaseInput
+                v-model="form.start"
+                :label="form.budget_type === 'lifetime' ? 'Início' : 'Início (opcional)'"
+                type="datetime-local"
+              />
+              <BaseInput
+                v-model="form.end"
+                :label="form.budget_type === 'lifetime' ? 'Fim' : 'Fim (opcional)'"
+                type="datetime-local"
+              />
+            </div>
+            <p class="text-sm text-muted">
+              <template v-if="form.budget_type === 'daily'">
+                ≈ {{ formatBRL(Number(form.daily_budget || 0) * 30) }} por mês se ficar ativa o mês
+                inteiro.
+                <template v-if="days">
+                  Neste período ({{ days }} dias): até
+                  {{ formatBRL(Number(form.daily_budget || 0) * days) }}.</template
+                >
+              </template>
+              <template v-else-if="days">
+                ≈ {{ formatBRL(Number(form.lifetime_budget || 0) / days) }} por dia em
+                {{ days }} dias.
+              </template>
+            </p>
+            <MoneyInput v-model="form.cost_cap" label="Limite de custo por resultado (opcional)" />
+            <p class="-mt-2 text-xs text-muted">
+              Vazio = menor custo (recomendado no começo). Com limite, a Meta tenta não passar desse
+              custo médio, mas pode entregar menos.
+            </p>
           </fieldset>
         </section>
 
-        <!-- 3. Orçamento -->
-        <section v-else-if="step === 2" class="space-y-4">
-          <MoneyInput v-model="form.daily_budget" label="Quanto investir por dia" />
-          <p class="text-sm text-muted">
-            ≈ {{ formatBRL(Number(form.daily_budget || 0) * 30) }} por mês se ficar ativa o mês
-            inteiro.
-            <template v-if="days">
-              Neste período ({{ days }} dias): até
-              {{ formatBRL(Number(form.daily_budget || 0) * days) }}.</template
-            >
-          </p>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <BaseInput v-model="form.start" label="Início (opcional)" type="datetime-local" />
-            <BaseInput v-model="form.end" label="Fim (opcional)" type="datetime-local" />
-          </div>
-        </section>
-
-        <!-- 4. Anúncio -->
-        <section v-else-if="step === 3 && isBoost" class="space-y-4">
+        <!-- 5. Anúncio -->
+        <section v-else-if="step === 4 && isBoost" class="space-y-4">
           <BaseSelect
             v-model="form.post_id"
             label="Publicação da Página"
@@ -435,8 +862,53 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
             usa o post como está, com as curtidas e comentários que ele já tem.
           </p>
         </section>
-        <section v-else-if="step === 3" class="space-y-4">
-          <ImagePicker v-model="form.media" :max="1" label="Imagem (1080×1080 funciona em todos)" />
+        <section v-else-if="step === 4" class="space-y-4">
+          <fieldset>
+            <legend class="mb-2 text-[13px] text-muted">Formato</legend>
+            <div class="flex flex-wrap gap-4 text-sm">
+              <label v-if="!needs.has('video')" class="flex items-center gap-2">
+                <input
+                  v-model="form.format"
+                  type="radio"
+                  value="single"
+                  @change="form.media = []"
+                />
+                Imagem única
+              </label>
+              <label v-if="!needs.has('video')" class="flex items-center gap-2">
+                <input
+                  v-model="form.format"
+                  type="radio"
+                  value="carousel"
+                  @change="form.media = []"
+                />
+                Carrossel
+              </label>
+              <label class="flex items-center gap-2">
+                <input v-model="form.format" type="radio" value="video" @change="form.media = []" />
+                Vídeo
+              </label>
+            </div>
+          </fieldset>
+          <ImagePicker
+            v-if="form.format === 'single'"
+            v-model="form.media"
+            :max="1"
+            label="Imagem (1080×1080 funciona em todos os posicionamentos)"
+          />
+          <ImagePicker
+            v-else-if="form.format === 'carousel'"
+            v-model="form.media"
+            :max="10"
+            label="Imagens do carrossel (2 a 10, na ordem dos cartões)"
+          />
+          <div v-else class="grid gap-4 sm:grid-cols-2">
+            <ImagePicker v-model="form.media" :max="1" video label="Vídeo (MP4/MOV, até 100 MB)" />
+            <ImagePicker v-model="form.cover" :max="1" label="Capa (opcional)" />
+          </div>
+          <p v-if="form.format === 'video'" class="-mt-2 text-xs text-muted">
+            Vertical 9:16 rende mais em Reels e Stories. Sem capa, a Meta usa um quadro do vídeo.
+          </p>
           <BaseTextarea
             v-model="form.primary_text"
             label="Texto principal"
@@ -448,7 +920,7 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
             <BaseInput v-model="form.headline" label="Título (opcional)" maxlength="255" />
             <BaseInput v-model="form.description" label="Descrição (opcional)" maxlength="255" />
           </div>
-          <template v-if="['traffic', 'awareness'].includes(form.goal)">
+          <template v-if="needs.has('link')">
             <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
               <BaseInput
                 v-model="form.link"
@@ -456,14 +928,19 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
                 type="url"
                 placeholder="https://seusite.com.br/?utm_source=facebook&utm_id={{campaign.id}}"
               />
-              <BaseSelect v-model="form.cta" label="Botão" :options="CTAS" />
+              <BaseSelect
+                v-if="goal?.cta !== null"
+                v-model="form.cta"
+                label="Botão"
+                :options="linkCtas"
+              />
             </div>
             <p class="text-xs text-muted">
               Dica: inclua <code v-pre>utm_id={{ campaign.id }}</code> no link para o CRM ligar cada
               lead do site a esta campanha.
             </p>
           </template>
-          <div v-if="form.goal === 'leads'">
+          <div v-if="needs.has('form')">
             <BaseSelect
               v-model="form.lead_form_id"
               label="Formulário de cadastro (criado na Página)"
@@ -471,48 +948,54 @@ const goalLabel = computed(() => GOALS.find((g) => g.key === form.goal)?.title)
               placeholder="Escolha"
             />
             <p class="mt-1.5 text-xs text-muted">
-              Os formulários são criados na Central de Contas/Meta Business Suite. Os leads chegam
-              ao CRM pelo webhook do Lead Ads.
+              Os formulários são criados no Meta Business Suite. Os leads chegam ao CRM pelo webhook
+              do Lead Ads.
             </p>
           </div>
-          <p v-if="form.goal === 'page_likes'" class="text-xs text-muted">
-            O anúncio mostra o botão “Curtir Página”. Use uma imagem que apresente a empresa.
-          </p>
-          <p
-            v-if="['messenger', 'instagram_direct'].includes(form.goal)"
-            class="text-xs text-muted"
-          >
-            O botão “Enviar mensagem” abre a conversa. Responda pela Caixa de entrada da Meta.
-          </p>
-          <p v-if="form.goal === 'instagram_profile'" class="text-xs text-muted">
-            O anúncio leva ao perfil do Instagram ligado à Página.
-          </p>
-          <p v-if="form.goal === 'whatsapp'" class="text-xs text-muted">
-            O botão “Enviar mensagem” abre o WhatsApp conectado à Página.
-          </p>
         </section>
 
-        <!-- 5. Revisão -->
+        <!-- 6. Revisão -->
         <section v-else class="space-y-4">
-          <dl class="grid gap-2 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
+          <dl class="grid gap-3 rounded-lg border border-border p-4 text-sm sm:grid-cols-2">
             <div>
               <dt class="text-xs text-muted">Campanha</dt>
               <dd>{{ form.name }}</dd>
             </div>
             <div>
-              <dt class="text-xs text-muted">Objetivo</dt>
-              <dd>{{ goalLabel }}</dd>
+              <dt class="text-xs text-muted">Objetivo · conversão</dt>
+              <dd>{{ objectiveLabel }} · {{ goal?.label }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted">Meta de desempenho</dt>
+              <dd>{{ optimizationLabel }}</dd>
+            </div>
+            <div>
+              <dt class="text-xs text-muted">Posicionamentos</dt>
+              <dd>{{ placementSummary }}</dd>
             </div>
             <div>
               <dt class="text-xs text-muted">Público</dt>
               <dd>
                 {{ form.cities.length ? form.cities.map((c) => c.name).join(', ') : 'Brasil' }} ·
                 {{ form.age_min }}–{{ form.age_max }} anos
+                <template v-if="form.interests.length">
+                  · {{ form.interests.length }} interesse(s)</template
+                >
+                <template v-if="form.custom_audiences.length">
+                  · {{ form.custom_audiences.length }} público(s)</template
+                >
+                · {{ form.advantage_audience ? 'Advantage+' : 'exato' }}
               </dd>
             </div>
             <div>
               <dt class="text-xs text-muted">Orçamento</dt>
-              <dd>{{ formatBRL(form.daily_budget) }} por dia</dd>
+              <dd>
+                <template v-if="form.budget_type === 'daily'">
+                  {{ formatBRL(form.daily_budget) }} por dia
+                </template>
+                <template v-else>{{ formatBRL(form.lifetime_budget) }} no período</template>
+                <template v-if="form.cost_cap"> · limite {{ formatBRL(form.cost_cap) }}</template>
+              </dd>
             </div>
           </dl>
           <BaseButton

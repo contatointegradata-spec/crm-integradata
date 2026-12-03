@@ -172,7 +172,7 @@ export const marketingApi = {
   disconnect: () => api('/marketing/meta/connection', { method: 'DELETE' }),
   sync: (days = 7) => api(`/marketing/meta/sync${toQuery({ days })}`, { method: 'POST' }),
   summary: (params) => api(`/marketing/summary${toQuery(params)}`),
-  // Imagens (vão em bytes; o servidor converte para JPEG)
+  // Imagens e vídeos (vão em bytes; imagem vira JPEG, vídeo MP4/MOV vai como está)
   upload: (file) =>
     api('/marketing/media', {
       method: 'POST',
@@ -196,6 +196,22 @@ export const marketingApi = {
   leadForms: () => api('/marketing/lead-forms'),
   preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),
   createCampaign: (body) => api('/marketing/campaigns', { method: 'POST', body }),
+  // Catálogo de objetivos (objetivo → local da conversão → meta de desempenho)
+  goals: () => api('/marketing/goals'),
+  interests: (q) => api(`/marketing/interests${toQuery({ q })}`),
+  // Pixel e Conversions API
+  pixel: () => api('/marketing/pixel'),
+  pixels: () => api('/marketing/pixels'),
+  createPixel: (name) => api('/marketing/pixels', { method: 'POST', body: { name } }),
+  updatePixel: (body) => api('/marketing/pixel', { method: 'PUT', body }),
+  testPixel: () => api('/marketing/pixel/test', { method: 'POST' }),
+  // Públicos (remarketing)
+  audiences: () => api('/marketing/audiences'),
+  audienceOptions: () => api('/marketing/audiences/options'),
+  syncAudiences: () => api('/marketing/audiences/sync', { method: 'POST' }),
+  createAudience: (body) => api('/marketing/audiences', { method: 'POST', body }),
+  uploadAudience: (id) => api(`/marketing/audiences/${id}/upload`, { method: 'POST' }),
+  removeAudience: (id) => api(`/marketing/audiences/${id}`, { method: 'DELETE' }),
   // Publicações
   posts: (params) => api(`/marketing/posts${toQuery(params)}`),
   createPost: (body) => api('/marketing/posts', { method: 'POST', body }),

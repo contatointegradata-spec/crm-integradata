@@ -3,7 +3,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
-from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
 
 class ConnectIn(BaseModel):
@@ -35,6 +35,9 @@ class ConnectionOut(BaseModel):
     ig_user_id: str | None = None
     ig_username: str | None = None
     leadgen_subscribed: bool = False
+    pixel_id: str | None = None
+    pixel_name: str | None = None
+    capi_enabled: bool = False
     webhook_url: str | None = None
     verify_token: str | None = None  # só para admin (configuração do webhook no app da Meta)
     last_sync_at: datetime | None = None
@@ -105,20 +108,11 @@ class SummaryOut(BaseModel):
 
 # --- M2: mídia, campanhas e publicações ---------------------------------------------------
 
-Goal = Literal[
-    "whatsapp",
-    "leads",
-    "traffic",
-    "awareness",
-    "page_likes",
-    "messenger",
-    "instagram_direct",
-    "instagram_profile",
-    "post_engagement",
-]
-Platform = Literal["facebook", "instagram"]
-BOTH_PLATFORMS: tuple[Platform, Platform] = ("facebook", "instagram")
-Cta = Literal["LEARN_MORE", "SIGN_UP", "CONTACT_US", "GET_QUOTE", "SHOP_NOW", "BOOK_TRAVEL"]
+# Chaves de `goals.GOALS` (o catálogo completo vem em GET /marketing/goals).
+Goal = str
+Placement = Literal["facebook", "instagram", "messenger", "audience_network", "threads"]
+Platform = Placement  # nome antigo
+BOTH_PLATFORMS: tuple[Placement, Placement] = ("facebook", "instagram")
 
 
 class MediaOut(BaseModel):
@@ -128,6 +122,7 @@ class MediaOut(BaseModel):
     filename: str
     width: int
     height: int
+    kind: str = "image"
     url: str = ""
     instagram_ok: bool = True
 
@@ -138,32 +133,83 @@ class CityIn(BaseModel):
     radius_km: int = Field(default=15, ge=1, le=80)
 
 
+class InterestIn(BaseModel):
+    id: str = Field(pattern=r"^\d+$", max_length=30)
+    name: str = Field(default="", max_length=200)
+
+
 class CampaignWizardIn(BaseModel):
+    """O que o assistente envia. Campos extras dependem do objetivo (ver goals.py)."""
+
     name: str = Field(min_length=3, max_length=200)
     goal: Goal
-    daily_budget: Decimal = Field(gt=0, le=Decimal("100000"), decimal_places=2)
+    optimization: str | None = Field(default=None, max_length=60)  # meta de desempenho
+    pixel_event: str | None = Field(default=None, max_length=40)
+    # Orçamento: diário (padrão) ou total do período (precisa de end_time).
+    budget_type: Literal["daily", "lifetime"] = "daily"
+    daily_budget: Decimal | None = Field(default=None, gt=0, le=Decimal("100000"), decimal_places=2)
+    lifetime_budget: Decimal | None = Field(
+        default=None, gt=0, le=Decimal("10000000"), decimal_places=2
+    )
+    cost_cap: Decimal | None = Field(default=None, gt=0, le=Decimal("100000"), decimal_places=2)
+    # Público
     cities: list[CityIn] = Field(default_factory=list, max_length=20)
     age_min: int = Field(default=18, ge=18, le=65)
     age_max: int = Field(default=65, ge=18, le=65)
-    platforms: list[Platform] = Field(default_factory=lambda: list(BOTH_PLATFORMS), min_length=1)
+    genders: list[Literal[1, 2]] = Field(default_factory=list)  # 1 = homens, 2 = mulheres
+    interests: list[InterestIn] = Field(default_factory=list, max_length=25)
+    custom_audiences: list[str] = Field(default_factory=list, max_length=20)
+    excluded_audiences: list[str] = Field(default_factory=list, max_length=20)
+    advantage_audience: bool = True
+    # Posicionamentos: auto = Advantage+ (a Meta escolhe); manual = só os marcados.
+    placement_mode: Literal["auto", "manual"] | None = None
+    platforms: list[Placement] = Field(default_factory=lambda: list(BOTH_PLATFORMS), min_length=1)
     start_time: datetime | None = None
     end_time: datetime | None = None
-    # Imagem e texto: obrigatórios, exceto ao turbinar (usa a publicação existente, `post_id`).
+    # Criativo: imagem ou vídeo (media_id), carrossel (media_ids, 2 a 10), capa do vídeo
+    # (cover_id) ou publicação existente (post_id, ao turbinar).
     media_id: uuid.UUID | None = None
+    media_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
+    cover_id: uuid.UUID | None = None
     post_id: uuid.UUID | None = None
     primary_text: str = Field(default="", max_length=2000)
     headline: str | None = Field(default=None, max_length=255)
     description: str | None = Field(default=None, max_length=255)
     link: AnyHttpUrl | None = None
-    cta: Cta | None = None
+    cta: str | None = Field(default=None, max_length=40)
     lead_form_id: str | None = Field(default=None, pattern=r"^\d+$")
+    phone: str | None = Field(default=None, max_length=20)
+    app_id: str | None = Field(default=None, max_length=30)
+    app_store_url: AnyHttpUrl | None = None
+
+    @model_validator(mode="after")
+    def _check(self) -> "CampaignWizardIn":
+        from app.modules.marketing.goals import GOALS
+
+        if self.goal not in GOALS:
+            raise ValueError("Objetivo inválido.")
+        if self.budget_type == "daily" and self.daily_budget is None:
+            raise ValueError("Informe o orçamento diário.")
+        if self.budget_type == "lifetime" and self.lifetime_budget is None:
+            raise ValueError("Informe o orçamento total.")
+        if self.media_ids and len(self.media_ids) < 2:
+            raise ValueError("O carrossel precisa de 2 a 10 imagens.")
+        return self
 
     def spec(self) -> dict[str, Any]:
-        data = self.model_dump(mode="json", exclude={"media_id", "post_id"})
+        data = self.model_dump(
+            mode="json", exclude={"media_id", "media_ids", "cover_id", "post_id"}
+        )
         for key in ("start_time", "end_time"):
             if data.get(key) is None:
                 data.pop(key, None)
-        data["daily_budget"] = str(self.daily_budget)
+        for key in ("daily_budget", "lifetime_budget", "cost_cap"):
+            value = getattr(self, key)
+            data[key] = str(value) if value is not None else None
+        if data.get("phone"):
+            from app.core.text import normalize_phone
+
+            data["phone"] = normalize_phone(data["phone"]) or data["phone"]
         return data
 
 
@@ -267,3 +313,75 @@ class PostOut(BaseModel):
     metrics_at: datetime | None
     created_at: datetime
     media: list[MediaOut] = []
+
+
+# --- Pixel e Conversions API ------------------------------------------------------------------
+
+
+class PixelSettingsIn(BaseModel):
+    pixel_id: str | None = Field(default=None, pattern=r"^\d+$", max_length=40)
+    pixel_name: str | None = Field(default=None, max_length=200)
+    capi_enabled: bool = False
+    capi_test_code: str | None = Field(default=None, max_length=40)
+
+
+class PixelCreateIn(BaseModel):
+    name: str = Field(min_length=2, max_length=100)
+
+
+class CapiEventOut(BaseModel):
+    event_name: str
+    status: str
+    created_at: datetime
+    sent_at: datetime | None = None
+    last_error: str | None = None
+    contact_id: uuid.UUID | None = None
+
+
+class PixelOut(BaseModel):
+    pixel_id: str | None = None
+    pixel_name: str | None = None
+    capi_enabled: bool = False
+    capi_test_code: str | None = None
+    snippet: str | None = None
+    pending: int = 0
+    sent: int = 0
+    failed: int = 0
+    last_sent_at: datetime | None = None
+    recent: list[CapiEventOut] = []
+
+
+# --- Públicos ---------------------------------------------------------------------------------
+
+
+class AudienceOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    external_id: str
+    name: str
+    kind: str
+    subtype: str | None = None
+    description: str | None = None
+    size_lower: int | None = None
+    size_upper: int | None = None
+    delivery_status: str | None = None
+    source: dict[str, Any] = {}
+    created_in_crm: bool = False
+    last_upload_at: datetime | None = None
+    last_upload_count: int | None = None
+    synced_at: datetime | None = None
+
+
+class AudienceIn(BaseModel):
+    """Criar público. `kind` define quais campos valem:
+    page/instagram/website: event + retention_days (+ url_contains no site);
+    customer_list: tag_id (vazio = todos os contatos); lookalike: origin_id + ratio_pct."""
+
+    kind: Literal["page", "instagram", "website", "customer_list", "lookalike"]
+    name: str = Field(min_length=3, max_length=200)
+    event: str | None = Field(default=None, max_length=60)
+    retention_days: int = Field(default=60, ge=1, le=365)
+    url_contains: str = Field(default="", max_length=200)
+    tag_id: uuid.UUID | None = None
+    origin_id: str | None = Field(default=None, pattern=r"^\d+$", max_length=40)
+    ratio_pct: int = Field(default=1, ge=1, le=10)

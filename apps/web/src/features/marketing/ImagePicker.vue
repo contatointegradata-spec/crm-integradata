@@ -1,10 +1,11 @@
 <script setup>
 /**
- * Escolher imagens para publicações e anúncios. Cada arquivo sobe na hora para o CRM
- * (que converte para JPEG). O v-model é a lista de mídias [{ id, url, width, height, ... }].
+ * Escolher imagens (e, nos anúncios, vídeos) para publicações e anúncios. Cada arquivo sobe
+ * na hora para o CRM (imagem vira JPEG; vídeo MP4/MOV vai como está).
+ * O v-model é a lista de mídias [{ id, kind, url, width, height, ... }].
  */
 import { ArrowLeft, ArrowRight, ImagePlus, TriangleAlert, X } from 'lucide-vue-next'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { useToast } from '@/composables/useToast'
 import { marketingApi } from '@/lib/crm'
@@ -16,7 +17,14 @@ const props = defineProps({
   /** Mostra aviso quando a proporção não serve para o Instagram. */
   instagram: { type: Boolean, default: false },
   label: { type: String, default: 'Imagens' },
+  /** Aceita vídeo (MP4/MOV), só para anúncios. */
+  video: { type: Boolean, default: false },
 })
+const accept = computed(() =>
+  ['image/jpeg,image/png,image/webp', props.video && 'video/mp4,video/quicktime']
+    .filter(Boolean)
+    .join(','),
+)
 
 const toast = useToast()
 const input = ref(null)
@@ -57,7 +65,15 @@ function move(i, delta) {
         :key="m.id"
         class="group relative size-28 overflow-hidden rounded-md border border-border bg-surface"
       >
-        <img :src="m.url" :alt="m.filename" class="size-full object-cover" />
+        <video
+          v-if="m.kind === 'video'"
+          :src="m.url"
+          class="size-full object-cover"
+          muted
+          preload="metadata"
+          :aria-label="m.filename"
+        />
+        <img v-else :src="m.url" :alt="m.filename" class="size-full object-cover" />
         <span
           v-if="instagram && !m.instagram_ok"
           class="absolute inset-x-0 bottom-0 flex items-center gap-1 bg-warning-soft px-1.5 py-0.5 text-[11px] text-warning-fg"
@@ -109,7 +125,7 @@ function move(i, delta) {
         <input
           ref="input"
           type="file"
-          accept="image/jpeg,image/png,image/webp"
+          :accept="accept"
           class="sr-only"
           :multiple="max > 1"
           tabindex="-1"

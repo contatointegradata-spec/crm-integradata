@@ -69,6 +69,14 @@ const markBroken = (url) => (broken.value = new Set([...broken.value, url]))
 
 const carousel = computed(() => props.media.length > 1)
 const first = computed(() => props.media[0] ?? null)
+// O que mostrar: a mídia; se o vídeo não tocar no navegador (ex.: MOV do iPhone em HEVC), a capa.
+const visual = computed(() => {
+  const m = first.value
+  const cover = props.cover && !broken.value.has(props.cover) ? props.cover : ''
+  if (m && !broken.value.has(m.url)) return m
+  if ((!m || m.kind === 'video') && cover) return { url: cover, kind: 'image' }
+  return null
+})
 
 // Proporção que a Meta usa no feed: entre 1,91:1 (deitada) e 4:5 (em pé). Stories/Reels: 9:16.
 const feedRatio = computed(() => {
@@ -99,24 +107,24 @@ const shownText = computed(() =>
     class="relative mx-auto aspect-[9/16] w-full max-w-[270px] overflow-hidden rounded-xl bg-neutral-900 text-white"
     :aria-label="`Prévia: ${placement === 'instagram_reels' ? 'Reels' : 'Stories'} do Instagram`"
   >
-    <template v-if="first && !broken.has(first.url)">
+    <template v-if="visual">
       <video
-        v-if="first.kind === 'video'"
-        :src="first.url"
+        v-if="visual.kind === 'video'"
+        :src="visual.url"
         :poster="cover || undefined"
         class="absolute inset-0 size-full object-cover"
         muted
         loop
         playsinline
         autoplay
-        @error="markBroken(first.url)"
+        @error="markBroken(visual.url)"
       />
       <img
         v-else
-        :src="first.url"
+        :src="visual.url"
         alt=""
         class="absolute inset-0 size-full object-cover"
-        @error="markBroken(first.url)"
+        @error="markBroken(visual.url)"
       />
     </template>
     <div v-else class="absolute inset-0 grid place-items-center text-xs text-white/60">
@@ -258,24 +266,24 @@ const shownText = computed(() =>
       </figure>
     </div>
     <div v-else class="bg-neutral-100" :style="{ aspectRatio: isIg ? '1 / 1' : feedRatio }">
-      <template v-if="first && !broken.has(first.url)">
+      <template v-if="visual">
         <video
-          v-if="first.kind === 'video'"
-          :src="first.url"
+          v-if="visual.kind === 'video'"
+          :src="visual.url"
           :poster="cover || undefined"
           class="size-full object-cover"
           muted
           loop
           playsinline
           autoplay
-          @error="markBroken(first.url)"
+          @error="markBroken(visual.url)"
         />
         <img
           v-else
-          :src="first.url"
+          :src="visual.url"
           alt=""
           class="size-full object-cover"
-          @error="markBroken(first.url)"
+          @error="markBroken(visual.url)"
         />
       </template>
       <div v-else class="grid size-full place-items-center text-xs text-neutral-400">
@@ -301,7 +309,6 @@ const shownText = computed(() =>
         v-if="ctaLabel"
         class="flex shrink-0 items-center gap-1 rounded-md bg-neutral-200 px-3 py-1.5 text-[12px] font-semibold"
       >
-        <ThumbsUp v-if="pageLike" class="size-3.5" aria-hidden="true" />
         {{ ctaLabel }}
       </span>
     </div>

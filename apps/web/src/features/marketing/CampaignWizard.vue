@@ -84,6 +84,13 @@ const connection = useQuery({
   queryFn: marketingApi.connection,
   enabled: () => props.open,
 })
+// Forma de pagamento: sem ela a Meta recusa a campanha no fim. Avisamos logo no começo.
+const billing = useQuery({
+  queryKey: ['marketing', 'billing'],
+  queryFn: marketingApi.billing,
+  enabled: () => props.open,
+  staleTime: 60_000,
+})
 const objectives = computed(() => catalog.data.value?.objectives ?? [])
 const goalsOf = (group) => (catalog.data.value?.goals ?? []).filter((g) => g.group === group)
 const goal = computed(() => (catalog.data.value?.goals ?? []).find((g) => g.key === form.goal))
@@ -418,7 +425,10 @@ const create = useMutation({
     toast.success('Campanha criada pausada na Meta. Confira e clique em Ativar.')
     emit('created', campaign)
   },
-  onError: (err) => toast.error(errorMessage(err)),
+  onError: (err) => {
+    toast.error(errorMessage(err))
+    if (err?.code === 'billing_required') billing.refetch()
+  },
 })
 
 const objectiveLabel = computed(
@@ -514,6 +524,29 @@ const placementSummary = computed(() =>
   >
     <div class="flex min-h-full flex-col">
       <div class="flex-1 p-5">
+        <div
+          v-if="billing.data.value && !billing.data.value.ok"
+          role="alert"
+          class="mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-warning-fg/30 bg-warning-fg/5 px-4 py-3 text-sm"
+        >
+          <p class="min-w-0 flex-1">{{ billing.data.value.message }}</p>
+          <a
+            v-if="billing.data.value.billing_url"
+            :href="billing.data.value.billing_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-medium underline underline-offset-2"
+            >Abrir Central de Cobranças</a
+          >
+          <button
+            type="button"
+            class="text-muted underline underline-offset-2 hover:text-fg"
+            :disabled="billing.isFetching.value"
+            @click="billing.refetch()"
+          >
+            {{ billing.isFetching.value ? 'Verificando…' : 'Já cadastrei, verificar' }}
+          </button>
+        </div>
         <ol class="mb-6 flex flex-wrap gap-2 text-xs" aria-label="Etapas">
           <li
             v-for="(s, i) in STEPS"

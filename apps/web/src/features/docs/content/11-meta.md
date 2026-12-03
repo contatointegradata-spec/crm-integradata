@@ -143,7 +143,7 @@ cada minuto e tentam de novo se a Meta falhar.
 
 No passo **Anúncio** do assistente, a prévia aparece ao lado e muda enquanto você escreve: Feed
 do Facebook, Feed do Instagram, Stories e Reels (com vídeo), já com o botão certo do objetivo
-(ex.: **Curtir Página**, **Enviar mensagem**). A foto da Página e do Instagram vem da Meta, mas é
+(ex.: **Seguir**, **Enviar mensagem**). A foto da Página e do Instagram vem da Meta, mas é
 servida pelo próprio CRM.
 
 Na **Revisão**, **Ver prévia oficial da Meta** pede à Meta o anúncio montado com o criativo real

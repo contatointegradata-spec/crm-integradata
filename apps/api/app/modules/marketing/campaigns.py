@@ -27,6 +27,7 @@ import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from sqlalchemy import func, select
@@ -576,6 +577,19 @@ def _validate_budget(spec: dict[str, Any]) -> None:
         return
     if Decimal(str(spec.get("daily_budget") or 0)) < MIN_DAILY_BUDGET:
         raise AppError(422, "budget_too_low", f"Orçamento diário mínimo: R$ {MIN_DAILY_BUDGET}.")
+    if spec.get("end_time"):
+        start = parse_time(spec.get("start_time")) or datetime.now(UTC)
+        end = parse_time(spec["end_time"])
+        if end is None or end <= max(start, datetime.now(UTC)):
+            raise AppError(422, "invalid_dates", "O fim precisa ser no futuro e depois do início.")
+        # Regra da Meta: conjunto com orçamento diário precisa de pelo menos 24 h no ar.
+        if end - max(start, datetime.now(UTC)) < timedelta(hours=24):
+            raise AppError(
+                422,
+                "schedule_too_short",
+                "Com orçamento diário, a campanha precisa ficar no ar pelo menos 24 horas. "
+                "Aumente a data de fim ou deixe em branco.",
+            )
 
 
 async def _image_hash(client: MetaClient, conn: MetaConnection, asset: MediaAsset) -> str:
@@ -667,13 +681,24 @@ def _first_image(media: dict[str, Any]) -> MediaAsset | None:
 # (mesmo criativo + formato = mesma prévia) para o "Ver prévia" ficar instantâneo ao repetir.
 PREVIEW_TTL = 600
 _preview_cache: dict[str, tuple[float, dict[str, str]]] = {}
-_PREVIEW_SRC = re.compile(r'src="(https://www\.facebook\.com/ads/api/preview_iframe\.php[^"]+)"')
+_IFRAME_SRC = re.compile(r"""<iframe[^>]*?\ssrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 
 
 def preview_url(body: str) -> str | None:
     """Endereço do iframe da Meta (só aceitamos facebook.com; nada de HTML cru na tela)."""
-    m = _PREVIEW_SRC.search(body or "")
-    return html.unescape(m.group(1)) if m else None
+    m = _IFRAME_SRC.search(body or "")
+    if not m:
+        return None
+    url = html.unescape(m.group(1)).strip()
+    if url.startswith("//"):
+        url = "https:" + url
+    parsed = urlsplit(url)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in ("https", "http") or not (
+        host == "facebook.com" or host.endswith(".facebook.com")
+    ):
+        return None
+    return urlunsplit(parsed._replace(scheme="https"))
 
 
 def preview_formats(spec: dict[str, Any], *, video: bool) -> list[tuple[str, str]]:
@@ -724,7 +749,13 @@ async def preview(
             body = (res.get("data") or [{}])[0].get("body") or ""
             url = preview_url(body)
             if not url:
-                return {"format": fmt, "label": label, "error": "A Meta não devolveu a prévia."}
+                logger.warning("generatepreviews %s sem iframe reconhecível: %.300s", fmt, body)
+                msg = (
+                    "A Meta ainda está processando o vídeo. Tente de novo em 1 ou 2 minutos."
+                    if extras.get("video_id")
+                    else "A Meta não devolveu a prévia deste formato. Tente de novo."
+                )
+                return {"format": fmt, "label": label, "error": msg}
             item = {"format": fmt, "label": label, "url": url}
             if len(_preview_cache) > 200:
                 _preview_cache.clear()

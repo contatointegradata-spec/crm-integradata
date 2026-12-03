@@ -57,6 +57,8 @@ Nos leads do Lead Ads isso é automático.
 
 ### Campanhas
 
+> Passo a passo de cada tipo de campanha: [Como criar campanhas](#como-criar-campanhas).
+
 [Marketing › Campanhas](/marketing/campanhas): lista com os números dos últimos 30 dias, detalhe
 com conjuntos e anúncios, **Ativar/Pausar** e **orçamento diário**.
 

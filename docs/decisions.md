@@ -482,3 +482,36 @@ rclone, opcional por `BACKUP_RCLONE_REMOTE`, para não acoplar o CRM a um proved
 A página **Documentação** (`/documentacao`) lê arquivos `.md` do próprio front
 (`features/docs/content`), renderizados por um parser mínimo que escapa todo HTML. Sem CMS nem
 dependência nova: a documentação muda no mesmo commit da funcionalidade e sai no mesmo deploy.
+
+## ADR-051 — Catálogo de objetivos da Meta no modelo ODAX
+
+**Contexto:** o assistente tinha uma lista plana de "objetivos". O dono quer criar pelo CRM tudo o
+que o Gerenciador oferece (engajamento → vendas/leads) e, em breve, gerir tráfego de clientes.
+**Decisão:** catálogo em `marketing/goals.py` com os 6 objetivos da Meta e, dentro de cada um, os
+locais de conversão (`destination_type`), metas de desempenho e requisitos (Página, IG, pixel,
+telefone, app, vídeo, post). O front monta os passos a partir de `GET /marketing/goals`; validações
+ficam no backend. Catálogo de produtos (Advantage+ catálogo) e app com SDK ficam fora por exigirem
+ativos que o CRM não gerencia.
+**Consequência:** novos destinos entram editando uma tabela; as chaves antigas continuam válidas.
+
+## ADR-052 — Conversions API pelo CRM com fila e hash
+
+**Decisão:** eventos do funil (Lead, QualifiedLead, Purchase) vão para a Meta pela Conversions API
+a partir do `emit_event`, gravados em `meta_capi_events` e enviados pelo worker (`send_capi`).
+Somente dados em SHA-256; opt-out nunca sai; `event_id` determinístico evita duplicar.
+**Por quê:** campanhas de Leads/Vendas otimizam melhor com o resultado real; a fila garante que uma
+falha da Meta não quebra o CRM e permite repetir.
+
+## ADR-053 — Públicos personalizados criados pelo CRM
+
+**Decisão:** o CRM cria públicos de engajamento (Página, Instagram, site), lista de clientes (com
+filtro por tag) e semelhantes, e guarda uma cópia em `meta_audiences` sincronizada com a conta.
+**Por quê:** viabiliza o funil engajamento → remarketing → semelhante sem sair do CRM.
+
+## ADR-054 — Vídeo nos anúncios via URL pública
+
+**Decisão:** vídeos (MP4/MOV, até `MEDIA_VIDEO_MAX_MB`) ficam no volume de mídia e são enviados à
+Meta por `file_url` (a Meta baixa da URL pública com token aleatório), esperando o processamento
+antes de criar o anúncio. Publicações orgânicas continuam só com imagem.
+**Por quê:** evita upload em partes pelo backend; o nginx precisa liberar 120 MB nessa rota.
+

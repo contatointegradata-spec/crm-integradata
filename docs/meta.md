@@ -70,35 +70,79 @@ pelo `leadgen_id` (a Meta reenvia por até 36 h se não receber 200).
 
 ## 6. Criar campanha pelo assistente
 
-Objetivos oferecidos (mapeados conforme a documentação da Meta v27.0):
+O catálogo fica em `apps/api/app/modules/marketing/goals.py` (`GOALS`, exposto em
+`GET /marketing/goals`) e segue o modelo ODAX da Marketing API v27.0:
 
-| No CRM | Campanha | Conjunto (otimização / destino) | Botão |
+- **Objetivo** (campanha): `OUTCOME_AWARENESS`, `OUTCOME_TRAFFIC`, `OUTCOME_ENGAGEMENT`,
+  `OUTCOME_LEADS`, `OUTCOME_APP_PROMOTION`, `OUTCOME_SALES`.
+- **Local da conversão** (conjunto `destination_type`): `WEBSITE`, `WHATSAPP`, `MESSENGER`,
+  `INSTAGRAM_DIRECT`, `INSTAGRAM_PROFILE`, `PHONE_CALL`, `ON_AD` (formulário), `ON_POST`,
+  `ON_PAGE`, `ON_VIDEO`, `APP`.
+- **Meta de desempenho** (`optimization_goal`): a primeira da lista de cada destino é o padrão
+  (ex.: `OFFSITE_CONVERSIONS`, `CONVERSATIONS`, `LEAD_GENERATION`, `LINK_CLICKS`, `REACH`,
+  `THRUPLAY`, `QUALITY_CALL`, `APP_INSTALLS`).
+- **`promoted_object`**: `page_id` (mensagens, formulário, ligações, Página), `pixel_id` +
+  `custom_event_type` (site com conversão), `application_id` + `object_store_url` (app).
+
+| Chave (`goal`) | Objetivo | Destino / otimização padrão | Precisa de |
 |---|---|---|---|
-| Receber mensagens no WhatsApp | `OUTCOME_ENGAGEMENT` | `CONVERSATIONS` / `WHATSAPP` (+ `promoted_object.page_id`) | Enviar mensagem |
-| Gerar cadastros (leads) | `OUTCOME_LEADS` | `LEAD_GENERATION` / `ON_AD` (+ Página) | Cadastre-se (formulário da Página) |
-| Levar pessoas ao site | `OUTCOME_TRAFFIC` | `LINK_CLICKS` / `WEBSITE` | Saiba mais, Fale conosco... |
-| Ser conhecido na região | `OUTCOME_AWARENESS` | `REACH` | Saiba mais |
-| Ganhar seguidores na Página | `OUTCOME_ENGAGEMENT` | `PAGE_LIKES` / `ON_PAGE` (só Facebook) | Curtir Página |
-| Impulsionar uma publicação | `OUTCOME_ENGAGEMENT` | `POST_ENGAGEMENT` / `ON_POST` (`object_story_id` do post já publicado) | — |
-| Mensagens no Messenger | `OUTCOME_ENGAGEMENT` | `CONVERSATIONS` / `MESSENGER` (só Facebook) | Enviar mensagem |
-| Mensagens no Direct do Instagram | `OUTCOME_ENGAGEMENT` | `CONVERSATIONS` / `INSTAGRAM_DIRECT` (só Instagram) | Enviar mensagem |
-| Visitas ao perfil do Instagram | `OUTCOME_TRAFFIC` | `VISIT_INSTAGRAM_PROFILE` / `INSTAGRAM_PROFILE` (só Instagram) | Ver perfil |
-
-Objetivos que dependem de pixel, catálogo, app ou vídeo (vendas, conversões no site, instalações,
-visualizações de vídeo) ficam no Gerenciador de Anúncios da Meta; as métricas deles aparecem no
-dashboard do CRM do mesmo jeito.
+| `awareness` | Reconhecimento | — / `REACH` | link |
+| `traffic`, `traffic_whatsapp`, `traffic_messenger`, `instagram_profile`, `traffic_calls` | Tráfego | `WEBSITE` / `LINK_CLICKS`, `WHATSAPP`, `MESSENGER`, `INSTAGRAM_PROFILE`, `PHONE_CALL` | link / Página / IG / telefone |
+| `whatsapp`, `messenger`, `instagram_direct` | Engajamento | `CONVERSATIONS` | Página (IG no Direct) |
+| `video_views` | Engajamento | `ON_VIDEO` / `THRUPLAY` | vídeo |
+| `post_engagement` | Engajamento | `ON_POST` / `POST_ENGAGEMENT` (`object_story_id`) | post publicado |
+| `page_likes` | Engajamento | `ON_PAGE` / `PAGE_LIKES` (só Facebook) | Página |
+| `engagement_website`, `engagement_calls` | Engajamento | `WEBSITE`, `PHONE_CALL` | link / telefone |
+| `leads`, `leads_website`, `leads_whatsapp`, `leads_messenger`, `leads_instagram`, `leads_calls` | Leads | `ON_AD` / `LEAD_GENERATION`, `WEBSITE` / `OFFSITE_CONVERSIONS`, mensagens, ligações | formulário / pixel / Página / telefone |
+| `app_installs` | Promoção do app | `APP_INSTALLS` | app_id + link da loja |
+| `sales_website`, `sales_whatsapp`, `sales_messenger`, `sales_instagram`, `sales_calls` | Vendas | `WEBSITE` / `OFFSITE_CONVERSIONS` (evento `PURCHASE`), mensagens, ligações | pixel / Página / telefone |
 
 Regras do CRM:
 - **Tudo nasce PAUSADO** (campanha, conjunto e anúncio). Nada é cobrado até clicar em **Ativar**.
-- Orçamento diário no conjunto, em centavos da moeda da conta (R$ 20,00 → `2000`), mínimo R$ 6,00.
-- Público: cidades com raio (busca oficial da Meta) ou Brasil; **Público Advantage+ ligado**
-  (desde a v23 a Meta exige informar `advantage_audience`), com a idade como sugestão.
-- Facebook + Instagram juntos = posicionamentos Advantage+; só um = posicionamento manual. Objetivos
-  de uma rede só (Página, Messenger, Direct, perfil) fixam a plataforma.
-- Com o Instagram vinculado, o anúncio sai com `instagram_user_id` (aparece como @ da empresa).
+- Orçamento **diário** (`daily_budget`) ou **total** (`lifetime_budget` + `end_time`), em centavos
+  da moeda da conta, mínimo R$ 6,00 por dia. Limite de custo opcional = `COST_CAP` + `bid_amount`.
+- Público: cidades com raio ou Brasil, gênero, interesses (`flexible_spec`, busca em
+  `GET /marketing/interests`), `custom_audiences` e `excluded_custom_audiences`.
+  `targeting_automation.advantage_audience` = 1 (idade como `age_range` sugerido) ou 0 (exato).
+- Posicionamentos: Advantage+ (sem `publisher_platforms`) ou manual (`facebook`, `instagram`,
+  `messenger`, `audience_network`, `threads`; Messenger exige Facebook, Threads exige Instagram).
+- Criativo: `link_data` (imagem), `child_attachments` (carrossel 2–10) ou `video_data`; o vídeo é
+  enviado por `act_/advideos` com `file_url` (URL pública do CRM) e o CRM espera ficar `ready`.
+  Capa: a imagem escolhida ou a miniatura gerada pela Meta.
+- Com o Instagram vinculado e o anúncio rodando no IG/Threads, vai `instagram_user_id`.
 - Se qualquer etapa falhar, o CRM apaga o que já criou e mostra a mensagem da Meta em português.
-- **Ver prévia da Meta** usa o `generatepreviews` oficial (feed do Facebook e do Instagram).
+- **Ver prévia da Meta** usa o `generatepreviews` oficial (feed, e Reels/Stories para vídeo).
 - A Meta permite mudar o orçamento de um conjunto **4 vezes por hora**; o CRM avisa.
+
+> As combinações seguem a documentação oficial, mas a Meta muda regras entre versões. Se um destino
+> recusar (erro na criação), nada fica criado: anote a mensagem e ajuste em `goals.py`.
+
+## 6.1 Pixel e Conversions API
+
+- `GET/POST /marketing/pixels` lista/cria pixels da conta (`act_/adspixels`); `PUT /marketing/pixel`
+  escolhe o pixel e liga a CAPI. Trocar a conta de anúncios limpa o pixel e desliga a CAPI.
+- Eventos (`app/modules/marketing/capi.py`): `lead.captured` → `Lead`, `lead.qualified` →
+  `QualifiedLead`, oportunidade ganha → `Purchase` (`value`, `currency` BRL). O `emit_event` grava
+  na fila `meta_capi_events` com `event_id` único (`crm:...`, deduplicação); o job `send_capi`
+  (worker, a cada minuto) envia em lotes de 100 para `/{pixel}/events` com
+  `action_source=system_generated`.
+- `user_data` em SHA-256: `em`, `ph`, `fn`, `ln`, `ct`, `st`, `country`, `external_id`; leads do
+  Lead Ads levam `lead_id`. Contatos com `opt_out` nunca entram.
+- Falha → nova tentativa com espera de 2^n minutos; após 8 tentativas fica `failed`.
+- `capi_test_code` (opcional) manda os eventos para "Testar eventos"; `POST /marketing/pixel/test`
+  envia um evento de teste.
+
+## 6.2 Públicos personalizados
+
+`app/modules/marketing/audiences.py`, tela **Marketing › Públicos**:
+- Engajamento: `subtype=ENGAGEMENT` com `rule` (`event_sources` `page`, `ig_business` ou `pixel`,
+  `retention_seconds`); Página/IG até 365 dias, site até 180.
+- Lista do CRM: `subtype=CUSTOM`, `customer_file_source=USER_PROVIDED_ONLY`, upload em
+  `/{audience}/users` com schema `EMAIL, PHONE, FN, LN, CT, ST, COUNTRY, EXTERN_ID` em hash e
+  sessão em lotes. Filtro opcional por tag; excluídos e opt-out ficam de fora.
+- Semelhante: `subtype=LOOKALIKE`, `lookalike_spec {type: similarity, country: BR, ratio}`.
+- A primeira lista de clientes exige aceitar os termos de públicos personalizados na conta
+  (o erro da Meta traz o link). Permissão necessária: `ads_management`.
 
 ## 7. Publicações
 

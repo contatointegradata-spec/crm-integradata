@@ -60,8 +60,11 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   automações (`modules/automations`, enfileiradas pelo `emit_event`), relatórios
   (`dashboard/reports.py`), auditoria (`GET /audit`), troca de senha
 - [x] Marketing (Meta) — `modules/marketing` (client em `meta/client.py`, token Fernet em
-  `core/crypto.py`), menu com submenu (Dashboard, Campanhas, Publicações), Lead Ads → captura,
-  jobs `sync_meta` (hora) e `publish_posts` (minuto). Guia: `docs/meta.md`
+  `core/crypto.py`), menu com submenu (Dashboard, Campanhas, Publicações, Públicos, Pixel),
+  Lead Ads → captura, jobs `sync_meta` (hora), `publish_posts` e `send_capi` (minuto).
+  Catálogo de objetivos ODAX em `marketing/goals.py` (assistente em 6 passos, vídeo/carrossel),
+  Conversions API em `capi.py` (fila `meta_capi_events`, chamada pelo `emit_event`), públicos em
+  `audiences.py`. Guia: `docs/meta.md`
 - [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`) e busca de
   leads por IA (`modules/leads`: Claude via SDK `anthropic` 2.x + Google Places, `docs/leads.md`)
 - [x] Leads no CRM (sem planilhas do n8n): funil `modules/conversations` (etapa Qualificado,

@@ -20,6 +20,7 @@ const PAGES = {
   automations: () => import('@/pages/AutomationsPage.vue'),
   reports: () => import('@/pages/ReportsPage.vue'),
   assistant: () => import('@/pages/AssistantPage.vue'),
+  sales: () => import('@/pages/SalesPage.vue'),
   'leads-search': () => import('@/pages/LeadsPage.vue'),
   'leads-followup': () => import('@/pages/FollowupPage.vue'),
   'marketing-dashboard': () => import('@/pages/marketing/MarketingDashboardPage.vue'),

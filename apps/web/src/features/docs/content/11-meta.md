@@ -123,6 +123,7 @@ Na primeira vez a Meta pede para aceitar os termos de públicos personalizados (
 2. Ligue a **Conversions API**: o CRM avisa a Meta quando um **lead entra** (Lead), chega em
    **Qualificado** (QualifiedLead) e quando a oportunidade é **ganha** (Purchase, com valor).
    Assim as campanhas de Leads e Vendas aprendem com resultado real, não só com cliques.
+   Vendas pagas da Kiwify e da Shopify também viram Purchase (veja [Vendas](#vendas)).
 3. Para testar, cole o código de **Testar eventos** do Gerenciador de Eventos e clique em
    **Enviar evento de teste**. Apague o código depois.
 

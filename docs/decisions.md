@@ -562,3 +562,19 @@ services e auditoria); a confirmação evita gravações erradas da IA; sem tabe
 há migração nem dados sensíveis guardados. O loop roda aqui (e não num agente hospedado) porque
 as tools leem e gravam direto no banco do CRM.
 
+
+## ADR-060 — Vendas da Kiwify e da Shopify entram por webhook assinado
+
+**Decisão:** `modules/sales` recebe os webhooks públicos `/sales/webhook/kiwify` (assinatura
+HMAC-SHA1 do corpo no parâmetro `signature`) e `/sales/webhook/shopify` (HMAC-SHA256 em
+`X-Shopify-Hmac-Sha256`, conferindo também o domínio da loja). O segredo de cada plataforma é
+colado na tela de Integrações e guardado com Fernet (`sales_channels`). Cada aviso vira um
+`sales_orders` (único por plataforma + id do pedido): pago → contato cliente + oportunidade ganha
+(o `opportunity.stage_changed` já enfileira o `Purchase` da Conversions API; com "Enviar a compra
+para a Meta" desligado o evento é removido); reembolso → oportunidade perdida; carrinho abandonado
+→ lead com tag. Os eventos `sale.paid`, `sale.refunded` e `sale.abandoned` saem pelos webhooks e
+automações. Catálogo de produtos e construtor de páginas ficaram fora: as páginas continuam na
+Kiwify/Shopify.
+**Por quê:** webhooks não exigem app OAuth nem chamadas de saída, funcionam com qualquer produto
+das duas plataformas e reaproveitam o fluxo já testado de oportunidade ganha → CAPI. Um pedido
+pago nunca volta para pendente/abandonado, porque as plataformas não garantem a ordem dos avisos.

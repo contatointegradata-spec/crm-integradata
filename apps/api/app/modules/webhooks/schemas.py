@@ -14,6 +14,9 @@ WebhookEvent = Literal[
     "opportunity.stage_changed",
     "followup.due",
     "marketing.client_lead",
+    "sale.paid",  # venda aprovada (Kiwify/Shopify)
+    "sale.refunded",
+    "sale.abandoned",  # carrinho abandonado (Kiwify)
 ]
 
 

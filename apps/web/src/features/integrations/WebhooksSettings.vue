@@ -27,6 +27,9 @@ const EVENTS = {
   // O CRM pede ao n8n (fluxo 07) que escreva e envie um follow-up.
   'followup.due': 'Follow-up a enviar (fluxo 07 do n8n)',
   'marketing.client_lead': 'Lead de cliente de tráfego (Lead Ads)',
+  'sale.paid': 'Venda aprovada (Kiwify/Shopify)',
+  'sale.refunded': 'Venda reembolsada',
+  'sale.abandoned': 'Carrinho abandonado (Kiwify)',
 }
 const DELIVERY = {
   success: { label: 'Entregue', tone: 'success' },

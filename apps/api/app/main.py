@@ -44,6 +44,7 @@ from app.modules.marketing.router import media_router
 from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
 from app.modules.pipelines.router import router as pipelines_router
+from app.modules.sales.router import router as sales_router
 from app.modules.search.router import router as search_router
 from app.modules.tags.router import router as tags_router
 from app.modules.tasks.router import router as tasks_router
@@ -177,6 +178,7 @@ def create_app() -> FastAPI:
         followups_router,
         google_router,
         assistant_router,
+        sales_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

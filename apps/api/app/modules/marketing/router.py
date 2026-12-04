@@ -39,6 +39,7 @@ from app.modules.marketing.schemas import (
     AudienceIn,
     AudienceOut,
     BudgetIn,
+    CampaignCreatedOut,
     CampaignDetail,
     CampaignOut,
     CampaignRow,
@@ -511,7 +512,18 @@ async def _wizard_media(db: AsyncSession, data: CampaignWizardIn) -> dict[str, A
     asset = await _media(db, data.media_id)
     if asset is None:
         raise AppError(422, "invalid_media", "Escolha a imagem ou o vídeo do anúncio.")
-    return {"asset": asset, "cover": await _media(db, data.cover_id, "image")}
+    out = {"asset": asset, "cover": await _media(db, data.cover_id, "image")}
+    if data.vertical_media_id:
+        vertical = await _media(db, data.vertical_media_id, asset.kind)
+        if vertical is None:
+            raise AppError(
+                422,
+                "invalid_vertical",
+                "A versão vertical precisa ser do mesmo tipo da mídia do feed (imagem com "
+                "imagem, vídeo com vídeo).",
+            )
+        out["vertical"] = vertical
+    return out
 
 
 async def _wizard_spec(
@@ -560,13 +572,16 @@ async def campaign_preview(
 
 
 @router.post(
-    "/campaigns", response_model=CampaignOut, status_code=201, summary="Criar campanha (pausada)"
+    "/campaigns",
+    response_model=CampaignCreatedOut,
+    status_code=201,
+    summary="Criar campanha (pausada)",
 )
 async def create_campaign(
     data: CampaignWizardIn,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_session_admin),
-) -> CampaignOut:
+) -> CampaignCreatedOut:
     media = await _wizard_media(db, data)
     spec = await _wizard_spec(db, data, media)
     campaign = await campaigns_service.create_from_wizard(db, spec, media)
@@ -584,10 +599,15 @@ async def create_campaign(
             "daily_budget": spec.get("daily_budget"),
             "lifetime_budget": spec.get("lifetime_budget"),
             "external_id": campaign.external_id,
+            "vertical": bool(data.vertical_media_id),
+            "cta": data.cta,
         },
     )
     await db.commit()
-    return CampaignOut.model_validate(campaign)
+    return CampaignCreatedOut(
+        **CampaignOut.model_validate(campaign).model_dump(),
+        warnings=list(spec.get("_warnings") or []),
+    )
 
 
 # --- Pixel e Conversions API ----------------------------------------------------------------

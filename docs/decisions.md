@@ -593,3 +593,17 @@ com orçamento pequeno, entrega quase tudo numa rede. Um conjunto separado por r
 suportada de garantir investimento em cada uma. Anúncios de mensagem com vários destinos
 (`MESSAGING_INSTAGRAM_DIRECT_MESSENGER...`) exigem outro formato de criativo
 (`asset_feed_spec`) e ficam para depois.
+
+## ADR-062 — Arte vertical para Stories e botão nos anúncios de conversa
+
+**Decisão:** o assistente aceita uma mídia vertical opcional (`vertical_media_id`). Com ela, o
+criativo usa Placement Asset Customization: `asset_feed_spec` com duas mídias rotuladas
+("feed" e "vertical") e duas `asset_customization_rules` (feeds do Facebook/Instagram e Stories
+do Facebook/Instagram/Messenger). Anúncios de conversa (WhatsApp, Messenger, Direct) aceitam um
+botão escolhido (`LEARN_MORE`, `SHOP_NOW`, `BOOK_NOW`, `GET_QUOTE`, `CONTACT_US`) mantendo o
+`app_destination`. Se a Meta recusar o criativo, o CRM tenta de novo sem a vertical e com o
+botão padrão, e devolve `warnings` que a tela mostra.
+**Por quê:** a documentação da Meta só confirma a customização por posicionamento e esses botões
+em objetivos antigos; para ODAX + WhatsApp não há garantia. Tentar e cair para o anúncio padrão
+entrega o melhor resultado possível sem bloquear a criação. Reels ficam de fora até confirmar o
+nome do posicionamento.

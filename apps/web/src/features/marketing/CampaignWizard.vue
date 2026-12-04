@@ -102,6 +102,13 @@ const placementLabel = (k) =>
 const linkCtas = computed(() =>
   (catalog.data.value?.ctas ?? []).map((c) => ({ value: c.key, label: c.label })),
 )
+// Anúncios de conversa (WhatsApp, Messenger, Direct): dá para trocar o texto do botão.
+const messageCtas = computed(() =>
+  (goal.value?.cta_choices ?? []).map((k) => ({
+    value: k,
+    label: catalog.data.value?.cta_labels?.[k] ?? k,
+  })),
+)
 const pixelEvents = computed(() =>
   (catalog.data.value?.pixel_events ?? []).map((e) => ({ value: e.key, label: e.label })),
 )
@@ -148,6 +155,9 @@ function reset() {
     format: 'single',
     media: [],
     cover: [],
+    // Versão vertical (9:16) para Stories; opcional.
+    vertical: [],
+    message_cta: null,
     primary_text: '',
     headline: '',
     description: '',
@@ -336,12 +346,14 @@ function body() {
     media_id: form.format === 'single' || isVideo ? (form.media[0]?.id ?? null) : null,
     media_ids: form.format === 'carousel' ? form.media.map((m) => m.id) : [],
     cover_id: isVideo ? (form.cover[0]?.id ?? null) : null,
+    vertical_media_id:
+      form.format !== 'carousel' && !isBoost.value ? (form.vertical[0]?.id ?? null) : null,
     post_id: isBoost.value ? form.post_id : null,
     primary_text: isBoost.value ? '' : form.primary_text,
     headline: form.headline || null,
     description: form.description || null,
     link: needs.value.has('link') ? form.link || null : null,
-    cta: usesLinkCta ? form.cta : null,
+    cta: usesLinkCta ? form.cta : messageCtas.value.length ? form.message_cta || null : null,
     lead_form_id: needs.value.has('form') ? form.lead_form_id : null,
     phone: needs.value.has('phone') ? form.phone : null,
     app_id: needs.value.has('app') ? form.app_id : null,
@@ -423,6 +435,8 @@ const create = useMutation({
   mutationFn: () => marketingApi.createCampaign(body()),
   onSuccess: (campaign) => {
     toast.success('Campanha criada pausada na Meta. Confira e clique em Ativar.')
+    // A Meta pode recusar a versão vertical ou o botão trocado: o CRM cria o padrão e avisa.
+    for (const w of campaign.warnings ?? []) toast.info(w, { duration: 12000 })
     emit('created', campaign)
   },
   onError: (err) => {
@@ -466,7 +480,8 @@ const adPreview = computed(() => {
   const usesLinkCta = needs.value.has('link') && g?.cta !== null
   const ctaKey = isBoost.value
     ? null
-    : (g?.fixed_cta ?? (usesLinkCta ? form.cta : g?.cta) ?? 'LEARN_MORE')
+    : (messageCtas.value.length && form.message_cta) ||
+      (g?.fixed_cta ?? (usesLinkCta ? form.cta : g?.cta) ?? 'LEARN_MORE')
   const media = isBoost.value
     ? (selectedPost.value?.media ?? [])
     : form.format === 'video'
@@ -488,6 +503,15 @@ const adPreview = computed(() => {
     ctaLabel: ctaKey ? (catalog.data.value?.cta_labels?.[ctaKey] ?? '') : '',
     media: media.map((m) => ({ url: m.url, kind: m.kind, width: m.width, height: m.height })),
     cover: form.format === 'video' ? (form.cover[0]?.url ?? '') : '',
+    verticalMedia:
+      !isBoost.value && form.format !== 'carousel' && form.vertical[0]
+        ? {
+            url: form.vertical[0].url,
+            kind: form.vertical[0].kind,
+            width: form.vertical[0].width,
+            height: form.vertical[0].height,
+          }
+        : null,
     pageLike: g?.fixed_cta === 'LIKE_PAGE',
   }
 })
@@ -1013,7 +1037,7 @@ const placementSummary = computed(() =>
                     v-model="form.format"
                     type="radio"
                     value="single"
-                    @change="form.media = []"
+                    @change="((form.media = []), (form.vertical = []))"
                   />
                   Imagem única
                 </label>
@@ -1022,7 +1046,7 @@ const placementSummary = computed(() =>
                     v-model="form.format"
                     type="radio"
                     value="carousel"
-                    @change="form.media = []"
+                    @change="((form.media = []), (form.vertical = []))"
                   />
                   Carrossel
                 </label>
@@ -1031,7 +1055,7 @@ const placementSummary = computed(() =>
                     v-model="form.format"
                     type="radio"
                     value="video"
-                    @change="form.media = []"
+                    @change="((form.media = []), (form.vertical = []))"
                   />
                   Vídeo
                 </label>
@@ -1059,8 +1083,24 @@ const placementSummary = computed(() =>
               <ImagePicker v-model="form.cover" :max="1" label="Capa (opcional)" />
             </div>
             <p v-if="form.format === 'video'" class="-mt-2 text-xs text-muted">
-              Vertical 9:16 rende mais em Reels e Stories. Sem capa, a Meta usa um quadro do vídeo.
+              Sem capa, a Meta usa um quadro do vídeo.
             </p>
+            <div v-if="form.format !== 'carousel'" class="space-y-1.5">
+              <ImagePicker
+                v-model="form.vertical"
+                :max="1"
+                :video="form.format === 'video'"
+                :label="
+                  form.format === 'video'
+                    ? 'Vídeo vertical para Stories (9:16, opcional)'
+                    : 'Imagem vertical para Stories (1080×1920, opcional)'
+                "
+              />
+              <p class="text-xs text-muted">
+                Sem ela, os Stories mostram a mídia do feed inteira no meio da tela, com fundo.
+                Deixe o texto e o botão longe das bordas de cima e de baixo (14% de cada lado).
+              </p>
+            </div>
             <BaseTextarea
               v-model="form.primary_text"
               label="Texto principal"
@@ -1078,6 +1118,13 @@ const placementSummary = computed(() =>
               <BaseInput v-model="form.headline" label="Título (opcional)" maxlength="255" />
               <BaseInput v-model="form.description" label="Descrição (opcional)" maxlength="255" />
             </div>
+            <BaseSelect
+              v-if="messageCtas.length"
+              v-model="form.message_cta"
+              label="Botão"
+              placeholder="Enviar mensagem (padrão)"
+              :options="messageCtas.slice(1)"
+            />
             <template v-if="needs.has('link')">
               <div class="grid gap-4 sm:grid-cols-[2fr_1fr]">
                 <BaseInput

@@ -45,6 +45,7 @@ from app.modules.marketing.goals import (
     PAGE_GOALS,
     PIXEL_EVENTS,
     VIDEO_OPTIMIZATIONS,
+    cta_choices,
 )
 from app.modules.marketing.meta.client import MetaClient, MetaError
 from app.modules.marketing.models import (
@@ -638,16 +639,21 @@ def call_to_action(
     destination = goal["destination_type"]
     page_url = f"https://www.facebook.com/{conn.page_id}"
     ig_url = f"https://www.instagram.com/{conn.ig_username or ''}"
+    # Conversa: o texto do botão pode mudar (ex.: "Saiba mais"); o destino continua o app.
+    chosen = spec.get("cta") if spec.get("cta") in cta_choices(key) else None
     if destination == "WHATSAPP":
         return WHATSAPP_LINK, {
-            "type": "WHATSAPP_MESSAGE",
+            "type": chosen or "WHATSAPP_MESSAGE",
             "value": {"app_destination": "WHATSAPP"},
         }
     if destination == "MESSENGER":
-        return page_url, {"type": "MESSAGE_PAGE", "value": {"app_destination": "MESSENGER"}}
+        return page_url, {
+            "type": chosen or "MESSAGE_PAGE",
+            "value": {"app_destination": "MESSENGER"},
+        }
     if destination == "INSTAGRAM_DIRECT":
         return ig_url, {
-            "type": "INSTAGRAM_MESSAGE",
+            "type": chosen or "INSTAGRAM_MESSAGE",
             "value": {"app_destination": "INSTAGRAM_DIRECT"},
         }
     if destination == "INSTAGRAM_PROFILE":
@@ -723,6 +729,83 @@ def creative_spec(
     return story
 
 
+# Versão vertical (9:16) para Stories: "Placement Asset Customization" da Meta. Um anúncio só,
+# com uma mídia por grupo de posicionamentos (cada regra aponta para a mídia pelo rótulo).
+_FEED_RULE = {
+    "publisher_platforms": ["facebook", "instagram"],
+    "facebook_positions": ["feed", "marketplace", "video_feeds", "search"],
+    "instagram_positions": ["stream", "explore", "profile_feed", "ig_search"],
+}
+_STORY_RULE = {
+    "publisher_platforms": ["facebook", "instagram", "messenger"],
+    "facebook_positions": ["story"],
+    "instagram_positions": ["story"],
+    "messenger_positions": ["story"],
+}
+
+
+def placement_creative(
+    spec: dict[str, Any],
+    conn: MetaConnection,
+    image_hash: str | None,
+    *,
+    video_id: str | None = None,
+    vertical_hash: str | None = None,
+    vertical_video_id: str | None = None,
+    vertical_thumbnail: str | None = None,
+) -> dict[str, Any]:
+    """Criativo com mídia do feed + versão vertical para Stories (`asset_feed_spec`)."""
+    link, cta = call_to_action(spec, conn, spec.get("link") or "")
+    story: dict[str, Any] = {"page_id": conn.page_id}
+    if conn.ig_user_id and shows_on_instagram(spec):
+        story["instagram_user_id"] = conn.ig_user_id
+    feed: dict[str, Any] = {"spec": dict(_FEED_RULE)}
+    vertical: dict[str, Any] = {"spec": dict(_STORY_RULE)}
+    asset: dict[str, Any] = {
+        "bodies": [{"text": spec.get("primary_text") or ""}],
+        "link_urls": [{"website_url": link}],
+        "optimization_type": "PLACEMENT",
+    }
+    if video_id and vertical_video_id:
+        asset["ad_formats"] = ["SINGLE_VIDEO"]
+        feed_video: dict[str, Any] = {"video_id": video_id, "adlabels": [{"name": "feed"}]}
+        if image_hash:
+            feed_video["thumbnail_hash"] = image_hash
+        elif spec.get("_thumbnail_url"):
+            feed_video["thumbnail_url"] = spec["_thumbnail_url"]
+        vertical_video: dict[str, Any] = {
+            "video_id": vertical_video_id,
+            "adlabels": [{"name": "vertical"}],
+        }
+        if vertical_thumbnail:
+            vertical_video["thumbnail_url"] = vertical_thumbnail
+        asset["videos"] = [feed_video, vertical_video]
+        label_key = "video_label"
+    else:
+        asset["ad_formats"] = ["SINGLE_IMAGE"]
+        asset["images"] = [
+            {"hash": image_hash, "adlabels": [{"name": "feed"}]},
+            {"hash": vertical_hash, "adlabels": [{"name": "vertical"}]},
+        ]
+        label_key = "image_label"
+    asset["asset_customization_rules"] = [
+        {"customization_spec": feed["spec"], label_key: {"name": "feed"}},
+        {"customization_spec": vertical["spec"], label_key: {"name": "vertical"}},
+    ]
+    if spec.get("headline"):
+        asset["titles"] = [{"text": spec["headline"]}]
+    if spec.get("description"):
+        asset["descriptions"] = [{"text": spec["description"]}]
+    if cta:
+        asset["call_to_action_types"] = [cta["type"]]
+        if (cta.get("value") or {}).get("app_destination"):
+            # Anúncio de conversa: o botão leva o app de destino junto.
+            asset["call_to_actions"] = [
+                {"type": cta["type"], "value": {**cta["value"], "link": link}}
+            ]
+    return {"object_story_spec": story, "asset_feed_spec": asset}
+
+
 def creative_params(
     spec: dict[str, Any],
     conn: MetaConnection,
@@ -735,7 +818,11 @@ def creative_params(
         if conn.ig_user_id and shows_on_instagram(spec):
             params["instagram_user_id"] = conn.ig_user_id
         return params
-    return {"object_story_spec": creative_spec(spec, conn, image_hash, **media)}
+    vertical_keys = ("vertical_hash", "vertical_video_id", "vertical_thumbnail")
+    if media.get("vertical_hash") or media.get("vertical_video_id"):
+        return placement_creative(spec, conn, image_hash, **media)
+    plain = {k: v for k, v in media.items() if k not in vertical_keys}
+    return {"object_story_spec": creative_spec(spec, conn, image_hash, **plain)}
 
 
 def promoted_object(spec: dict[str, Any], conn: MetaConnection) -> dict[str, Any] | None:
@@ -798,7 +885,7 @@ def validate_spec(spec: dict[str, Any], conn: MetaConnection) -> None:
         raise AppError(422, "video_required", "Este objetivo precisa de um vídeo no anúncio.")
     if spec["goal"] != "post_engagement" and not spec.get("primary_text"):
         raise AppError(422, "text_required", "Escreva o texto do anúncio.")
-    if spec.get("cta") and spec["cta"] not in LINK_CTAS:
+    if spec.get("cta") and spec["cta"] not in (*LINK_CTAS, *cta_choices(spec["goal"])):
         raise AppError(422, "invalid_cta", "Botão inválido.")
     platforms = platforms_for(spec)
     if platforms is not None:
@@ -915,6 +1002,15 @@ async def upload_creative_media(
             spec["_thumbnail_url"] = thumb
     elif asset is not None:
         image_hash = await _image_hash(client, conn, asset)
+    vertical: MediaAsset | None = media.get("vertical")
+    if vertical is not None and not carousel:
+        if vertical.kind == "video":
+            extras["vertical_video_id"] = await _video_id(client, conn, vertical)
+            extras["vertical_thumbnail"] = await _video_thumbnail(
+                client, extras["vertical_video_id"]
+            )
+        else:
+            extras["vertical_hash"] = await _image_hash(client, conn, vertical)
     return image_hash, extras
 
 
@@ -1049,6 +1145,52 @@ def _adset_params(spec: dict[str, Any], conn: MetaConnection, campaign_id: str) 
     return params
 
 
+def _custom_cta(spec: dict[str, Any]) -> bool:
+    """Botão trocado num anúncio de conversa (ex.: "Saiba mais" no WhatsApp)?"""
+    choices = cta_choices(spec["goal"])
+    return bool(choices) and spec.get("cta") in choices[1:]
+
+
+async def _create_creative(
+    client: MetaClient,
+    conn: MetaConnection,
+    spec: dict[str, Any],
+    image_hash: str | None,
+    extras: dict[str, Any],
+) -> dict[str, Any]:
+    """Cria o criativo. Se a Meta recusar a versão vertical ou o botão trocado, cria o anúncio
+    padrão (mesma mídia do feed em todos os posicionamentos, botão do objetivo) e avisa em
+    `spec["_warnings"]`, em vez de perder a campanha inteira.
+    """
+    name = f"{spec['name']} · Criativo"
+    vertical = bool(extras.get("vertical_hash") or extras.get("vertical_video_id"))
+    try:
+        return await client.post(
+            f"{conn.ad_account_id}/adcreatives",
+            {"name": name, **creative_params(spec, conn, image_hash, **extras)},
+        )
+    except MetaError as exc:
+        if not (vertical or _custom_cta(spec)):
+            raise
+        logger.warning("criativo recusado, tentando o padrão: %s", exc.meta)
+        warnings = spec.setdefault("_warnings", [])
+        if vertical:
+            warnings.append(
+                "A Meta não aceitou a versão vertical neste tipo de campanha: o anúncio usa "
+                "a mídia do feed também nos Stories."
+            )
+        if _custom_cta(spec):
+            warnings.append(
+                'A Meta não aceitou trocar o botão neste tipo de campanha: ficou "Enviar mensagem".'
+            )
+            spec = {**spec, "cta": None}
+        plain = {k: v for k, v in extras.items() if not k.startswith("vertical_")}
+        return await client.post(
+            f"{conn.ad_account_id}/adcreatives",
+            {"name": name, **creative_params(spec, conn, image_hash, **plain)},
+        )
+
+
 async def create_from_wizard(
     db: AsyncSession,
     spec: dict[str, Any],
@@ -1081,13 +1223,7 @@ async def create_from_wizard(
             adset_params = _adset_params(spec, conn, campaign["id"])
             adset = await client.post(f"{account}/adsets", adset_params)
             created.append(adset["id"])
-            creative = await client.post(
-                f"{account}/adcreatives",
-                {
-                    "name": f"{spec['name']} · Criativo",
-                    **creative_params(spec, conn, image_hash, **extras),
-                },
-            )
+            creative = await _create_creative(client, conn, spec, image_hash, extras)
             created.append(creative["id"])
             ad = await client.post(
                 f"{account}/ads",

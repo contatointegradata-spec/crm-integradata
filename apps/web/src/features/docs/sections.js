@@ -55,6 +55,7 @@ export const DOC_SECTIONS = [
     icon: Settings,
     source: md('13-configuracoes'),
   },
+  { id: 'assistente-ia', title: 'Assistente IA', icon: Bot, source: md('18-assistente') },
   { id: 'claude-mcp', title: 'Claude (MCP)', icon: Bot, source: md('14-mcp') },
   {
     id: 'administracao',

@@ -244,6 +244,13 @@ export const marketingApi = {
   postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
 }
 
+// --- Assistente de IA (chat com as tools do MCP) ---
+
+export const assistantApi = {
+  status: () => api('/assistant/status'),
+  chat: (body) => api('/assistant/chat', { method: 'POST', body }),
+}
+
 // --- Busca de leads por IA (Fase 4) ---
 
 export const leadsApi = {

@@ -549,3 +549,16 @@ o back-end devolve só a URL do iframe do facebook.com (validada), com o link "A
 rastreamento bloqueiam dentro de outro site; além disso cada prévia custa chamadas à Meta e
 segundos de espera. A prévia local é instantânea e sempre carrega.
 
+## ADR-059 — Assistente IA no CRM reaproveita as tools do MCP, com confirmação para gravar
+
+**Decisão:** o chat (`modules/assistant`, página `/assistente`) chama o Claude pela Messages API
+com as tools registradas em `app/mcp/tools.py`, executadas em processo como o usuário logado
+(mesmo `Caller` do MCP). Tools de leitura rodam direto; as de escrita param o loop e só rodam
+quando a pessoa aprova (`approve` com os ids). O histórico fica no navegador e volta inteiro a
+cada envio; o servidor não guarda conversas. `pause_campaign`, `search_leads` e `import_leads`
+ficam só para administradores.
+**Por quê:** uma só implementação das ações (tela, MCP externo e assistente usam os mesmos
+services e auditoria); a confirmação evita gravações erradas da IA; sem tabela de conversas não
+há migração nem dados sensíveis guardados. O loop roda aqui (e não num agente hospedado) porque
+as tools leem e gravam direto no banco do CRM.
+

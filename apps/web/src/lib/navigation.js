@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Bot,
   Briefcase,
   Crosshair,
   Building2,
@@ -203,6 +204,16 @@ export const NAV_ITEMS = [
         description: 'Cadências de follow-up e remarketing pelo WhatsApp, enviadas pelo n8n.',
       },
     ],
+  },
+  {
+    name: 'assistant',
+    path: '/assistente',
+    label: 'Assistente IA',
+    icon: Bot,
+    hotkey: 'i',
+    phase: 4,
+    description:
+      'Converse com a IA: consulta e monta contatos, tarefas, oportunidades e campanhas.',
   },
   {
     name: 'reports',

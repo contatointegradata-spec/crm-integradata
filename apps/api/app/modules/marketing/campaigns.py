@@ -180,21 +180,92 @@ async def children(
 # --- Ativar / pausar / orçamento ------------------------------------------------------------
 
 
+CHILD_FIELDS = "id,status,effective_status,issues_info"
+
+
+def _issues(obj: dict[str, Any]) -> list[str]:
+    """Problemas que a Meta aponta num objeto (issues_info e revisão do anúncio)."""
+    out: list[str] = []
+    for issue in obj.get("issues_info") or []:
+        text = issue.get("error_summary") or issue.get("error_message")
+        if text:
+            out.append(str(text))
+    feedback = obj.get("ad_review_feedback") or {}
+    for group in feedback.values():
+        if isinstance(group, dict):
+            out.extend(str(v) for v in group.values() if v)
+    return out
+
+
+async def _activate_children(
+    client: MetaClient, db: AsyncSession, campaign: MetaCampaign
+) -> list[str]:
+    """Liga conjuntos e anúncios pausados ao ativar a campanha.
+
+    O assistente cria tudo pausado (campanha, conjunto e anúncio). Ativar só a campanha deixava
+    o conjunto e o anúncio desligados e nada era veiculado. Regra: se nenhum filho está ativo,
+    ligamos todos os pausados; se algum já está ativo, respeitamos quem foi pausado de propósito
+    no Gerenciador de Anúncios. Devolve os problemas que a Meta apontar.
+    """
+    issues: list[str] = []
+    edges: list[tuple[str, type[MetaAdSet] | type[MetaAd]]] = [
+        ("adsets", MetaAdSet),
+        ("ads", MetaAd),
+    ]
+    for edge, model in edges:
+        fields = CHILD_FIELDS + (",ad_review_feedback" if edge == "ads" else "")
+        listing = await client.get(
+            f"{campaign.external_id}/{edge}", {"fields": fields, "limit": 100}
+        )
+        items = listing.get("data") or []
+        if items and not any(i.get("status") == "ACTIVE" for i in items):
+            for item in items:
+                if item.get("status") == "PAUSED":
+                    await client.post(item["id"], {"status": "ACTIVE"})
+            listing = await client.get(
+                f"{campaign.external_id}/{edge}", {"fields": fields, "limit": 100}
+            )
+            items = listing.get("data") or []
+        for item in items:
+            issues.extend(_issues(item))
+            row: MetaAdSet | MetaAd | None = await db.scalar(
+                select(model).where(model.external_id == item["id"])
+            )
+            if row is not None:
+                row.status = item.get("status", row.status)
+                row.effective_status = item.get("effective_status", row.effective_status)
+    return issues
+
+
 async def set_status(
     db: AsyncSession,
     campaign: MetaCampaign,
     status: str,
     *,
     transport: httpx.AsyncBaseTransport | None = None,
-) -> MetaCampaign:
+) -> list[str]:
+    """Ativa/pausa a campanha. Ao ativar, liga também conjunto e anúncio (ver acima).
+
+    Devolve a lista de problemas apontados pela Meta (vazia quando está tudo certo).
+    """
     conn = await require_connection(db, ads=True)
+    issues: list[str] = []
     async with client_for(conn, transport) as client:
+        if status == "ACTIVE":
+            # Sem forma de pagamento a Meta aceita o ACTIVE mas não veicula nada.
+            await billing.require_ready(client, conn.ad_account_id or "")
         await client.post(campaign.external_id, {"status": status})
-        fresh = await client.get(campaign.external_id, {"fields": "status,effective_status"})
+        if status == "ACTIVE":
+            issues = await _activate_children(client, db, campaign)
+        fresh = await client.get(
+            campaign.external_id, {"fields": "status,effective_status,issues_info"}
+        )
+    issues = _issues(fresh) + issues
     campaign.status = fresh.get("status", status)
     campaign.effective_status = fresh.get("effective_status", status)
     await db.flush()
-    return campaign
+    # Sem repetir a mesma mensagem (campanha e anúncio costumam repetir o problema).
+    return list(dict.fromkeys(issues))
 
 
 async def set_adset_budget(

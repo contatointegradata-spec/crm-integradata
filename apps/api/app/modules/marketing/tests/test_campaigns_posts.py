@@ -209,12 +209,46 @@ async def test_pause_activate_and_budget(logged_client: AsyncClient, meta: FakeM
     await logged_client.post(
         "/api/v1/marketing/campaigns", json={**WIZARD, "media_id": media["id"]}
     )
+    # Conjunto e anúncio nascem pausados; ativar a campanha precisa ligar os dois.
+    state = {"S9": "PAUSED", "A9": "PAUSED"}
+
+    def child(object_id: str) -> Any:
+        def handler(_req: Any, params: dict[str, str]) -> Any:
+            state[object_id] = params["status"]
+            return {"success": True}
+
+        return handler
+
+    def listing(object_id: str, extra: dict[str, Any]) -> Any:
+        return lambda _req, _params: {
+            "data": [{"id": object_id, "status": state[object_id], **extra}]
+        }
+
     meta.on("POST", "C9", {"success": True})
+    meta.on("POST", "S9", child("S9"))
+    meta.on("POST", "A9", child("A9"))
+    meta.on("GET", "C9/adsets", listing("S9", {"effective_status": "ACTIVE"}))
+    meta.on(
+        "GET",
+        "C9/ads",
+        listing(
+            "A9",
+            {
+                "effective_status": "PENDING_REVIEW",
+                "issues_info": [{"error_summary": "Anúncio em análise"}],
+            },
+        ),
+    )
     meta.on("GET", "C9", {"status": "ACTIVE", "effective_status": "IN_PROCESS"})
     res = await logged_client.post(
         "/api/v1/marketing/campaigns/C9/status", json={"status": "ACTIVE"}
     )
     assert res.status_code == 200 and res.json()["effective_status"] == "IN_PROCESS"
+    assert state == {"S9": "ACTIVE", "A9": "ACTIVE"}
+    assert res.json()["issues"] == ["Anúncio em análise"]
+    detail = (await logged_client.get("/api/v1/marketing/campaigns/C9")).json()
+    assert detail["adsets"][0]["status"] == "ACTIVE"
+    assert detail["ads"][0]["effective_status"] == "PENDING_REVIEW"
 
     meta.on("POST", "S9", {"success": True})
     ok = await logged_client.patch(

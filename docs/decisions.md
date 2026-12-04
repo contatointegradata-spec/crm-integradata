@@ -549,3 +549,32 @@ o back-end devolve só a URL do iframe do facebook.com (validada), com o link "A
 rastreamento bloqueiam dentro de outro site; além disso cada prévia custa chamadas à Meta e
 segundos de espera. A prévia local é instantânea e sempre carrega.
 
+## ADR-059 — Assistente IA no CRM reaproveita as tools do MCP, com confirmação para gravar
+
+**Decisão:** o chat (`modules/assistant`, página `/assistente`) chama o Claude pela Messages API
+com as tools registradas em `app/mcp/tools.py`, executadas em processo como o usuário logado
+(mesmo `Caller` do MCP). Tools de leitura rodam direto; as de escrita param o loop e só rodam
+quando a pessoa aprova (`approve` com os ids). O histórico fica no navegador e volta inteiro a
+cada envio; o servidor não guarda conversas. `pause_campaign`, `search_leads` e `import_leads`
+ficam só para administradores.
+**Por quê:** uma só implementação das ações (tela, MCP externo e assistente usam os mesmos
+services e auditoria); a confirmação evita gravações erradas da IA; sem tabela de conversas não
+há migração nem dados sensíveis guardados. O loop roda aqui (e não num agente hospedado) porque
+as tools leem e gravam direto no banco do CRM.
+
+
+## ADR-060 — Vendas da Kiwify e da Shopify entram por webhook assinado
+
+**Decisão:** `modules/sales` recebe os webhooks públicos `/sales/webhook/kiwify` (assinatura
+HMAC-SHA1 do corpo no parâmetro `signature`) e `/sales/webhook/shopify` (HMAC-SHA256 em
+`X-Shopify-Hmac-Sha256`, conferindo também o domínio da loja). O segredo de cada plataforma é
+colado na tela de Integrações e guardado com Fernet (`sales_channels`). Cada aviso vira um
+`sales_orders` (único por plataforma + id do pedido): pago → contato cliente + oportunidade ganha
+(o `opportunity.stage_changed` já enfileira o `Purchase` da Conversions API; com "Enviar a compra
+para a Meta" desligado o evento é removido); reembolso → oportunidade perdida; carrinho abandonado
+→ lead com tag. Os eventos `sale.paid`, `sale.refunded` e `sale.abandoned` saem pelos webhooks e
+automações. Catálogo de produtos e construtor de páginas ficaram fora: as páginas continuam na
+Kiwify/Shopify.
+**Por quê:** webhooks não exigem app OAuth nem chamadas de saída, funcionam com qualquer produto
+das duas plataformas e reaproveitam o fluxo já testado de oportunidade ganha → CAPI. Um pedido
+pago nunca volta para pendente/abandonado, porque as plataformas não garantem a ordem dos avisos.

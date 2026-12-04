@@ -20,6 +20,7 @@ from app.core.logging import request_id_var, setup_logging
 from app.core.rate_limit import SlidingWindowLimiter
 from app.modules.activities.router import router as activities_router
 from app.modules.api_keys.router import router as api_keys_router
+from app.modules.assistant.router import router as assistant_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.automations.router import router as automations_router
@@ -43,6 +44,7 @@ from app.modules.marketing.router import media_router
 from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
 from app.modules.pipelines.router import router as pipelines_router
+from app.modules.sales.router import router as sales_router
 from app.modules.search.router import router as search_router
 from app.modules.tags.router import router as tags_router
 from app.modules.tasks.router import router as tasks_router
@@ -175,6 +177,8 @@ def create_app() -> FastAPI:
         conversations_router,
         followups_router,
         google_router,
+        assistant_router,
+        sales_router,
     ):
         api_v1.include_router(router)
     app.include_router(api_v1)

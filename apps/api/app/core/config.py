@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # Busca de leads por IA (Fase 4). Sem as chaves a tela avisa e não chama nada.
     anthropic_api_key: str = ""
     leads_model: str = "claude-opus-5-5"
+    # Assistente de IA no CRM (usa a mesma ANTHROPIC_API_KEY).
+    assistant_model: str = "claude-opus-5-5"
     google_places_api_key: str = ""
     # Orçamento mensal da busca (Google Places + Claude), em dólares. 0 = sem limite.
     leads_monthly_budget_usd: float = 20.0

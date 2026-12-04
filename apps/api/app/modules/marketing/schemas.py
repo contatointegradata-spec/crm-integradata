@@ -264,6 +264,12 @@ class CampaignOut(BaseModel):
     synced_at: datetime | None
 
 
+class StatusOut(CampaignOut):
+    """Resposta do ativar/pausar: inclui os problemas que a Meta apontou (se houver)."""
+
+    issues: list[str] = []
+
+
 class CampaignRow(CampaignOut):
     adsets: int = 0
     ads: int = 0

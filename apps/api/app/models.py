@@ -43,6 +43,7 @@ from app.modules.marketing.models import (
 )
 from app.modules.opportunities.models import Opportunity, OpportunityStageHistory
 from app.modules.pipelines.models import Pipeline, Stage
+from app.modules.sales.models import SalesChannel, SalesOrder
 from app.modules.tags.models import Tag, company_tags, contact_tags
 from app.modules.tasks.models import Task
 from app.modules.webhooks.models import WebhookDelivery, WebhookEndpoint
@@ -89,6 +90,8 @@ __all__ = [
     "Opportunity",
     "OpportunityStageHistory",
     "Pipeline",
+    "SalesChannel",
+    "SalesOrder",
     "Service",
     "SocialPost",
     "Stage",

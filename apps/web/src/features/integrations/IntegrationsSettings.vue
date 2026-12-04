@@ -10,12 +10,17 @@ import { RouterLink } from 'vue-router'
 import StatusBadge from '@/components/ui/StatusBadge.vue'
 import GoogleSettings from '@/features/integrations/GoogleSettings.vue'
 import MetaSettings from '@/features/marketing/MetaSettings.vue'
-import { captureApi, googleApi, marketingApi, webhooksApi } from '@/lib/crm'
+import SalesSettings from '@/features/sales/SalesSettings.vue'
+import { captureApi, googleApi, marketingApi, salesApi, webhooksApi } from '@/lib/crm'
 
 const sources = useQuery({ queryKey: ['capture', 'sources'], queryFn: captureApi.sources })
 const hooks = useQuery({ queryKey: ['webhooks'], queryFn: webhooksApi.list })
 const meta = useQuery({ queryKey: ['marketing', 'connection'], queryFn: marketingApi.connection })
 const google = useQuery({ queryKey: ['google', 'status'], queryFn: googleApi.status })
+const sales = useQuery({ queryKey: ['sales', 'channels'], queryFn: salesApi.channels })
+const salesOn = computed(() =>
+  (sales.data.value ?? []).filter((c) => c.configured && c.is_active).map((c) => c.provider),
+)
 
 const n8n = computed(() => {
   const s = sources.data.value?.filter((x) => x.is_active).length ?? 0
@@ -82,6 +87,17 @@ const cards = computed(() => [
     detail: google.data.value?.email ?? 'Conecte a conta abaixo.',
     links: [],
   },
+  {
+    key: 'sales',
+    name: 'Kiwify e Shopify',
+    description: 'Vendas pagas viram cliente e oportunidade ganha; a compra vai para a Meta.',
+    status: salesOn.value.length ? 'Conectado' : 'Não configurado',
+    tone: salesOn.value.length ? 'success' : 'neutral',
+    detail: salesOn.value.length
+      ? `Recebendo de: ${salesOn.value.map((p) => (p === 'kiwify' ? 'Kiwify' : 'Shopify')).join(' e ')}`
+      : 'Configure abaixo.',
+    links: [{ label: 'Abrir Vendas', to: { name: 'sales' } }],
+  },
 ])
 </script>
 
@@ -110,6 +126,11 @@ const cards = computed(() => [
   <section aria-labelledby="google-title" class="mt-8">
     <h3 id="google-title" class="mb-3 text-[15px] font-normal">Google Agenda</h3>
     <GoogleSettings />
+  </section>
+
+  <section aria-labelledby="sales-title" class="mt-8">
+    <h3 id="sales-title" class="mb-3 text-[15px] font-normal">Vendas (Kiwify e Shopify)</h3>
+    <SalesSettings />
   </section>
 
   <section aria-labelledby="meta-title" class="mt-8">

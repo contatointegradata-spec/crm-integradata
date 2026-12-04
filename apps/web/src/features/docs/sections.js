@@ -16,6 +16,7 @@ import {
   Rocket,
   Server,
   Settings,
+  ShoppingBag,
   Sparkles,
   SquareKanban,
   Users,
@@ -55,6 +56,8 @@ export const DOC_SECTIONS = [
     icon: Settings,
     source: md('13-configuracoes'),
   },
+  { id: 'vendas', title: 'Vendas (Kiwify e Shopify)', icon: ShoppingBag, source: md('19-vendas') },
+  { id: 'assistente-ia', title: 'Assistente IA', icon: Bot, source: md('18-assistente') },
   { id: 'claude-mcp', title: 'Claude (MCP)', icon: Bot, source: md('14-mcp') },
   {
     id: 'administracao',

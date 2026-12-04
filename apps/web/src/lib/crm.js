@@ -244,6 +244,22 @@ export const marketingApi = {
   postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
 }
 
+// --- Assistente de IA (chat com as tools do MCP) ---
+
+export const assistantApi = {
+  status: () => api('/assistant/status'),
+  chat: (body) => api('/assistant/chat', { method: 'POST', body }),
+}
+
+// --- Vendas: Kiwify e Shopify (ADR-060) ---
+
+export const salesApi = {
+  channels: () => api('/sales/channels'),
+  saveChannel: (provider, body) => api(`/sales/channels/${provider}`, { method: 'PUT', body }),
+  orders: (params) => api(`/sales/orders${toQuery(params)}`),
+  summary: (params) => api(`/sales/summary${toQuery(params)}`),
+}
+
 // --- Busca de leads por IA (Fase 4) ---
 
 export const leadsApi = {

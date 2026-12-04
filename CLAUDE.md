@@ -78,3 +78,7 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   cron de backup instalado pelo `remote-deploy.sh` (+ rclone opcional), página `/documentacao`
   (conteúdo em `apps/web/src/features/docs/content/*.md`, atualizar junto com cada feature),
   assistente de campanhas com 9 objetivos (`marketing/campaigns.py` `GOALS`)
+- [x] Assistente IA (`modules/assistant`, `/assistente`): Claude com as tools do MCP em processo,
+  escrita só após "Executar" (`approve`), histórico no navegador (ADR-059)
+- [x] Vendas (`modules/sales`, `/vendas`): webhooks assinados da Kiwify e da Shopify → contato,
+  oportunidade ganha/perdida, `Purchase` na CAPI, eventos `sale.*` (ADR-060, docs `19-vendas.md`)

@@ -55,6 +55,7 @@ from app.modules.marketing.schemas import (
     PostUpdate,
     PreviewOut,
     StatusIn,
+    StatusOut,
     SummaryOut,
     SyncOut,
 )
@@ -356,17 +357,17 @@ async def campaign_detail(
 
 
 @router.post(
-    "/campaigns/{external_id}/status", response_model=CampaignOut, summary="Ativar ou pausar"
+    "/campaigns/{external_id}/status", response_model=StatusOut, summary="Ativar ou pausar"
 )
 async def campaign_status(
     external_id: str,
     data: StatusIn,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(require_session_admin),
-) -> CampaignOut:
+) -> StatusOut:
     campaign = await campaigns_service.get_campaign(db, external_id)
     previous = campaign.status
-    await campaigns_service.set_status(db, campaign, data.status)
+    issues = await campaigns_service.set_status(db, campaign, data.status)
     await record_audit(
         db,
         action="marketing.campaign_status",
@@ -376,7 +377,7 @@ async def campaign_status(
         changes={"status": {"de": previous, "para": data.status}, "name": campaign.name},
     )
     await db.commit()
-    return CampaignOut.model_validate(campaign)
+    return StatusOut(**CampaignOut.model_validate(campaign).model_dump(), issues=issues)
 
 
 @router.patch("/adsets/{external_id}/budget", response_model=AdSetOut, summary="Orçamento diário")

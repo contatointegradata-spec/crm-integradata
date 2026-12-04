@@ -150,6 +150,22 @@ _FIXED_CTA_BY_DESTINATION = {
 }
 
 
+# Anúncios de conversa (WhatsApp, Messenger, Direct): o botão padrão é "Enviar mensagem", mas dá
+# para trocar o texto do botão (ex.: "Saiba mais"). O clique continua abrindo a conversa.
+# A Meta não publica a lista oficial para esses anúncios: se recusar, o CRM volta para o padrão.
+MESSAGE_CTA_CHOICES = ("LEARN_MORE", "SHOP_NOW", "BOOK_NOW", "GET_QUOTE", "CONTACT_US")
+_MESSAGE_DESTINATIONS = ("WHATSAPP", "MESSENGER", "INSTAGRAM_DIRECT")
+
+
+def cta_choices(goal_key: str) -> list[str]:
+    """Botões que a pessoa pode escolher neste objetivo (vazio = não escolhe)."""
+    goal = GOALS[goal_key]
+    if goal["destination_type"] in _MESSAGE_DESTINATIONS:
+        default = _FIXED_CTA_BY_DESTINATION[goal["destination_type"]]
+        return [default, *MESSAGE_CTA_CHOICES]
+    return []
+
+
 def fixed_cta(goal_key: str) -> str | None:
     if goal_key == "leads":
         return "SIGN_UP"
@@ -470,6 +486,7 @@ def catalog() -> dict[str, Any]:
                 "pixel_event": g["pixel_event"],
                 "cta": g["cta"],
                 "fixed_cta": fixed_cta(key),
+                "cta_choices": cta_choices(key),
             }
             for key, g in GOALS.items()
         ],

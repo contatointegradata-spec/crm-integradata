@@ -188,6 +188,29 @@ Abaixo, cada objetivo do assistente: para que serve, o que precisa e como config
 4. **Leads** ou **Mensagens** só para esse público, com Advantage+ desligado.
 5. Com clientes no CRM, crie a **lista do CRM** e um **semelhante 1%** para escalar.
 
+### Versão vertical para Stories
+
+No passo **Anúncio**, além da imagem (ou vídeo) principal há um espaço opcional **Imagem
+vertical para Stories** (1080×1920, 9:16). Com ela, o Feed usa a arte quadrada e os Stories do
+Facebook, do Instagram e do Messenger usam a vertical, ocupando a tela inteira.
+
+- Sem a versão vertical, a Meta mostra a arte do feed no meio da tela, com fundo. A aba
+  **Stories** da prévia já mostra esse efeito para você decidir.
+- Deixe texto e botão longe do topo e da base (cerca de 14% de cada lado), onde ficam o nome da
+  Página e o botão.
+- Reels ainda usam a arte principal.
+
+### Botão nos anúncios de conversa
+
+Em anúncios que abrem conversa (WhatsApp, Messenger, Direct), inclusive nas campanhas de
+**Vendas** e **Leads**, o campo **Botão** deixa trocar o padrão "Enviar mensagem" por **Saiba
+mais**, **Comprar agora**, **Reservar**, **Pedir orçamento** ou **Fale conosco**. O clique
+continua abrindo a conversa.
+
+> A Meta não documenta a versão vertical nem esses botões para todos os objetivos. O CRM tenta
+> criar o anúncio assim; se a Meta recusar, cria o anúncio padrão (arte única, "Enviar
+> mensagem") e mostra um aviso dizendo o que ficou de fora. A campanha é criada do mesmo jeito.
+
 ### Facebook e Instagram: onde o anúncio aparece
 
 Na campanha, a seção **Onde está aparecendo** mostra quanto foi investido em cada rede desde o

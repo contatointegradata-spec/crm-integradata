@@ -47,6 +47,8 @@ const props = defineProps({
   cover: { type: String, default: '' },
   /** Curtir Página: o rodapé mostra a Página em vez do link. */
   pageLike: { type: Boolean, default: false },
+  /** Versão vertical (9:16) para Stories e Reels; sem ela, usa a mídia do feed. */
+  verticalMedia: { type: Object, default: null },
 })
 
 const isIg = computed(() => props.placement.startsWith('instagram'))
@@ -78,6 +80,21 @@ const visual = computed(() => {
   return null
 })
 
+// Stories/Reels: a versão vertical, se houver. Sem ela, a Meta mostra a mídia do feed inteira,
+// centralizada sobre um fundo (não corta). A prévia imita isso para não enganar.
+const storyVisual = computed(() => {
+  const v = props.verticalMedia
+  if (v && !broken.value.has(v.url)) return v
+  return visual.value
+})
+const storyFills = computed(() => {
+  const m = storyVisual.value
+  if (!m) return false
+  if (m === props.verticalMedia) return true
+  if (!m.width || !m.height) return false
+  return m.width / m.height <= 0.6 // já é vertical (perto de 9:16)
+})
+
 // Proporção que a Meta usa no feed: entre 1,91:1 (deitada) e 4:5 (em pé). Stories/Reels: 9:16.
 const feedRatio = computed(() => {
   const m = first.value
@@ -107,24 +124,34 @@ const shownText = computed(() =>
     class="relative mx-auto aspect-[9/16] w-full max-w-[270px] overflow-hidden rounded-xl bg-neutral-900 text-white"
     :aria-label="`Prévia: ${placement === 'instagram_reels' ? 'Reels' : 'Stories'} do Instagram`"
   >
-    <template v-if="visual">
+    <template v-if="storyVisual">
+      <!-- Sem versão vertical: fundo desfocado + mídia inteira no meio, como a Meta faz. -->
+      <img
+        v-if="!storyFills && storyVisual.kind !== 'video'"
+        :src="storyVisual.url"
+        alt=""
+        aria-hidden="true"
+        class="absolute inset-0 size-full scale-110 object-cover opacity-70 blur-xl"
+      />
       <video
-        v-if="visual.kind === 'video'"
-        :src="visual.url"
+        v-if="storyVisual.kind === 'video'"
+        :src="storyVisual.url"
         :poster="cover || undefined"
-        class="absolute inset-0 size-full object-cover"
+        class="absolute inset-0 size-full"
+        :class="storyFills ? 'object-cover' : 'object-contain'"
         muted
         loop
         playsinline
         autoplay
-        @error="markBroken(visual.url)"
+        @error="markBroken(storyVisual.url)"
       />
       <img
         v-else
-        :src="visual.url"
+        :src="storyVisual.url"
         alt=""
-        class="absolute inset-0 size-full object-cover"
-        @error="markBroken(visual.url)"
+        class="absolute inset-0 size-full"
+        :class="storyFills ? 'object-cover' : 'object-contain'"
+        @error="markBroken(storyVisual.url)"
       />
     </template>
     <div v-else class="absolute inset-0 grid place-items-center text-xs text-white/60">

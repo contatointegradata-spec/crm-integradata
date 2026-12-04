@@ -173,6 +173,8 @@ class CampaignWizardIn(BaseModel):
     media_id: uuid.UUID | None = None
     media_ids: list[uuid.UUID] = Field(default_factory=list, max_length=10)
     cover_id: uuid.UUID | None = None
+    # Versão vertical (9:16) para Stories, opcional; mesmo tipo da mídia do feed.
+    vertical_media_id: uuid.UUID | None = None
     post_id: uuid.UUID | None = None
     primary_text: str = Field(default="", max_length=2000)
     headline: str | None = Field(default=None, max_length=255)
@@ -200,7 +202,8 @@ class CampaignWizardIn(BaseModel):
 
     def spec(self) -> dict[str, Any]:
         data = self.model_dump(
-            mode="json", exclude={"media_id", "media_ids", "cover_id", "post_id"}
+            mode="json",
+            exclude={"media_id", "media_ids", "cover_id", "vertical_media_id", "post_id"},
         )
         for key in ("start_time", "end_time"):
             if data.get(key) is None:
@@ -300,6 +303,11 @@ class PlatformDelivery(BaseModel):
     impressions: int
     reach: int
     clicks: int
+
+
+class CampaignCreatedOut(CampaignOut):
+    # Ajustes que o CRM fez para a Meta aceitar o anúncio (ex.: sem a versão vertical).
+    warnings: list[str] = []
 
 
 class CampaignDetail(CampaignOut):

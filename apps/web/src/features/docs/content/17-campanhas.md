@@ -52,8 +52,9 @@ tela antes de criar campanhas novas.
 6. **Revisão**: confira o resumo. **Ver prévia oficial da Meta** é opcional; depois clique em
    **Criar campanha pausada**.
 
-Depois de criar: abra a campanha na lista, confira e clique em **Ativar**. A Meta **revisa** o
-anúncio (minutos a 24 h) antes de começar a veicular.
+Depois de criar: abra a campanha na lista, confira e clique em **Ativar**. O CRM liga a
+**campanha, o conjunto e o anúncio** de uma vez (os três nascem pausados) e mostra o que a Meta
+apontar. A Meta **revisa** o anúncio (minutos a 24 h) antes de começar a veicular.
 
 ### Regras de orçamento e datas
 
@@ -189,6 +190,11 @@ Abaixo, cada objetivo do assistente: para que serve, o que precisa e como config
 
 ### Depois de ativar
 
+- **Campanha ligada, conjunto ou anúncio desligado**: nada é veiculado. Abra a campanha no CRM e
+  clique em **Ligar conjunto e anúncio** (campanhas criadas antes de 04/12/2026 ficaram assim).
+- **Telefone pedido pela Meta**: o Gerenciador pode pedir telefone para confirmar a sua conta
+  (segurança) ou no cadastro de Pix/boleto. Isso é da conta, não da campanha; só o objetivo
+  **Ligações** precisa de telefone no anúncio, e o assistente já pede nesse caso.
 - **Em análise**: a Meta está revisando (até 24 h).
 - **Ativa** e sem gasto depois de 1 dia: confira cobrança, público pequeno demais ou orçamento
   muito baixo.

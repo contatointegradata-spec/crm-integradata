@@ -59,9 +59,25 @@ const toggle = useMutation({
   onSuccess: (c) => {
     invalidate()
     toast.success(c.status === 'ACTIVE' ? 'Campanha ativada' : 'Campanha pausada')
+    // Problemas que a Meta apontou (anúncio em análise, reprovado, falta de pagamento...).
+    lastIssues.value = c.issues ?? []
+    if (lastIssues.value.length) {
+      toast.info(`A Meta avisou: ${lastIssues.value[0]}`, { duration: 10000 })
+    }
   },
   onError: (err) => toast.error(errorMessage(err)),
 })
+const lastIssues = ref([])
+
+// Campanha ligada, mas algum conjunto/anúncio desligado: nada é veiculado.
+// (Acontecia com campanhas criadas pelo assistente antes desta correção.)
+const childrenOff = computed(() => {
+  const d = detail.data.value
+  if (!d || d.status !== 'ACTIVE') return false
+  const off = (items) => items.length > 0 && items.every((i) => i.status !== 'ACTIVE')
+  return off(d.adsets) || off(d.ads)
+})
+
 async function askToggle(c) {
   const activate = c.status !== 'ACTIVE'
   if (activate) {
@@ -230,6 +246,32 @@ const { connectRoute } = useMarketingAccounts()
             Abrir no Gerenciador <ExternalLink class="size-3.5" aria-hidden="true" />
           </a>
         </div>
+        <div
+          v-if="childrenOff"
+          role="alert"
+          class="rounded-md border border-warning/30 bg-warning-soft px-3 py-2.5 text-[13px] text-warning-fg"
+        >
+          <p>
+            A campanha está ligada, mas o conjunto ou o anúncio está desligado. Assim a Meta não
+            veicula nada.
+          </p>
+          <BaseButton
+            v-if="isAdmin"
+            size="sm"
+            class="mt-2"
+            :loading="toggle.isPending.value"
+            @click="toggle.mutate({ id: detail.data.value.external_id, status: 'ACTIVE' })"
+          >
+            Ligar conjunto e anúncio
+          </BaseButton>
+        </div>
+        <ul
+          v-if="lastIssues.length"
+          class="space-y-1 rounded-lg border border-border p-3 text-xs text-muted"
+        >
+          <li class="font-medium text-fg">A Meta apontou:</li>
+          <li v-for="(issue, i) in lastIssues" :key="i">{{ issue }}</li>
+        </ul>
         <p v-if="detail.data.value.synced_at" class="text-xs text-muted">
           Atualizado em {{ formatDateTime(detail.data.value.synced_at) }}
         </p>

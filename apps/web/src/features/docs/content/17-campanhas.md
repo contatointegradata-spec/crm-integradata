@@ -188,6 +188,25 @@ Abaixo, cada objetivo do assistente: para que serve, o que precisa e como config
 4. **Leads** ou **Mensagens** só para esse público, com Advantage+ desligado.
 5. Com clientes no CRM, crie a **lista do CRM** e um **semelhante 1%** para escalar.
 
+### Facebook e Instagram: onde o anúncio aparece
+
+Na campanha, a seção **Onde está aparecendo** mostra quanto foi investido em cada rede desde o
+início. Ir tudo para o Instagram é normal: no automático (Advantage+) a Meta coloca o dinheiro
+onde o resultado sai mais barato, e com pouca verba costuma escolher uma rede só.
+
+Em cada conjunto você pode:
+
+- **Onde aparece**: Automático (todas as redes), Facebook e Instagram, Só Facebook ou Só
+  Instagram. Marcar as duas redes **não divide a verba**; a Meta continua escolhendo.
+- **Criar cópia só para o Facebook** (ou Instagram): copia o conjunto com os anúncios, com verba
+  própria, rodando só naquela rede. É o jeito de **garantir** que o Facebook receba investimento.
+  O original continua igual, então o gasto total por dia soma as duas verbas. A cópia já começa
+  ativa se o original estiver ativo; os anúncios dela aparecem aqui na próxima sincronização.
+
+Destinos que só existem numa rede não mudam: **Direct do Instagram** e **Perfil do Instagram**
+só aparecem no Instagram; **Messenger** e **Seguidores da Página** só no Facebook. Para as duas
+redes, use WhatsApp, site ou turbinar uma publicação da Página.
+
 ### Depois de ativar
 
 - **Campanha ligada, conjunto ou anúncio desligado**: nada é veiculado. Abra a campanha no CRM e

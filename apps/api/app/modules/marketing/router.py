@@ -33,6 +33,7 @@ from app.modules.marketing.meta import client as meta_client
 from app.modules.marketing.models import MediaAsset, MetaConnection, SocialPost
 from app.modules.marketing.schemas import (
     AdOut,
+    AdSetCopyIn,
     AdSetOut,
     AssetsIn,
     AudienceIn,
@@ -50,6 +51,8 @@ from app.modules.marketing.schemas import (
     PixelCreateIn,
     PixelOut,
     PixelSettingsIn,
+    PlacementsIn,
+    PlatformDelivery,
     PostIn,
     PostOut,
     PostUpdate,
@@ -400,6 +403,75 @@ async def adset_budget(
     )
     await db.commit()
     return AdSetOut.model_validate(adset)
+
+
+@router.get(
+    "/campaigns/{external_id}/platforms",
+    response_model=list[PlatformDelivery],
+    summary="Investimento por rede (Facebook, Instagram...)",
+)
+async def campaign_platforms(
+    external_id: str, db: AsyncSession = Depends(get_db), _: User = Depends(get_current_user)
+) -> list[PlatformDelivery]:
+    campaign = await campaigns_service.get_campaign(db, external_id)
+    rows = await campaigns_service.delivery_by_platform(db, campaign)
+    return [PlatformDelivery(**r) for r in rows]
+
+
+@router.put(
+    "/adsets/{external_id}/placements", response_model=AdSetOut, summary="Onde o anúncio aparece"
+)
+async def adset_placements(
+    external_id: str,
+    data: PlacementsIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> AdSetOut:
+    adset = await campaigns_service.get_adset(db, external_id)
+    previous = campaigns_service.placements_of(adset.targeting or {})
+    platforms: list[str] | None = [str(p) for p in data.platforms] if data.platforms else None
+    await campaigns_service.set_adset_placements(db, adset, platforms)
+    await record_audit(
+        db,
+        action="marketing.adset_placements",
+        actor=user,
+        entity_type="meta_adset",
+        entity_id=adset.id,
+        changes={"platforms": {"de": previous or "auto", "para": data.platforms or "auto"}},
+    )
+    await db.commit()
+    return AdSetOut.model_validate(adset)
+
+
+@router.post(
+    "/adsets/{external_id}/copy",
+    response_model=CampaignDetail,
+    summary="Duplicar o conjunto para uma rede só",
+)
+async def adset_copy(
+    external_id: str,
+    data: AdSetCopyIn,
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(require_session_admin),
+) -> CampaignDetail:
+    adset = await campaigns_service.get_adset(db, external_id)
+    new_id = await campaigns_service.copy_adset_for(db, adset, data.platform, data.daily_budget)
+    await record_audit(
+        db,
+        action="marketing.adset_copied",
+        actor=user,
+        entity_type="meta_adset",
+        entity_id=adset.id,
+        changes={"copia": new_id, "rede": data.platform, "orcamento": str(data.daily_budget)},
+    )
+    await db.commit()
+    campaign = await campaigns_service.get_campaign(db, adset.campaign_external_id)
+    adsets, ads = await campaigns_service.children(db, campaign)
+    return CampaignDetail(
+        **CampaignOut.model_validate(campaign).model_dump(),
+        adsets=[AdSetOut.model_validate(a) for a in adsets],
+        ads=[AdOut.model_validate(a) for a in ads],
+    )
 
 
 @router.get("/geo", summary="Buscar cidades para o público")

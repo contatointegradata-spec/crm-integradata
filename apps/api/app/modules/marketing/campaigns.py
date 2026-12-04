@@ -307,6 +307,185 @@ async def get_adset(db: AsyncSession, external_id: str) -> MetaAdSet:
     return found
 
 
+# --- Onde o anúncio aparece (posicionamentos) ------------------------------------------------
+
+PLATFORM_LABELS = {
+    "facebook": "Facebook",
+    "instagram": "Instagram",
+    "messenger": "Messenger",
+    "audience_network": "Audience Network",
+    "threads": "Threads",
+}
+# Chaves do targeting que fixam redes/posições. Para voltar ao automático, todas saem.
+_PLACEMENT_KEYS = (
+    "publisher_platforms",
+    "facebook_positions",
+    "instagram_positions",
+    "messenger_positions",
+    "audience_network_positions",
+    "threads_positions",
+    "device_platforms",
+)
+# Destinos que só existem numa rede: a Meta recusa os outros posicionamentos.
+_ONLY_ON = {
+    "INSTAGRAM_DIRECT": "instagram",
+    "INSTAGRAM_PROFILE": "instagram",
+    "MESSENGER": "facebook",
+    "ON_PAGE": "facebook",
+}
+
+
+def placements_of(targeting: dict[str, Any]) -> list[str] | None:
+    """Redes fixadas no conjunto, ou None = automático (Advantage+: a Meta escolhe)."""
+    platforms = targeting.get("publisher_platforms")
+    return list(platforms) if platforms else None
+
+
+async def delivery_by_platform(
+    db: AsyncSession,
+    campaign: MetaCampaign,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> list[dict[str, Any]]:
+    """Investimento e alcance por rede (Facebook, Instagram...) desde o início da campanha."""
+    conn = await require_connection(db, ads=True)
+    async with client_for(conn, transport) as client:
+        res = await client.get(
+            f"{campaign.external_id}/insights",
+            {
+                "breakdowns": "publisher_platform",
+                "fields": "spend,impressions,reach,clicks",
+                "date_preset": "maximum",
+            },
+        )
+    rows = [
+        {
+            "platform": str(r.get("publisher_platform") or ""),
+            "label": PLATFORM_LABELS.get(str(r.get("publisher_platform")), "Outro"),
+            "spend": Decimal(str(r.get("spend") or "0")).quantize(Decimal("0.01")),
+            "impressions": int(r.get("impressions") or 0),
+            "reach": int(r.get("reach") or 0),
+            "clicks": int(r.get("clicks") or 0),
+        }
+        for r in res.get("data") or []
+    ]
+    return sorted(rows, key=lambda r: r["spend"], reverse=True)
+
+
+def _check_platforms(platforms: list[str] | None) -> list[str] | None:
+    if platforms is None:
+        return None
+    platforms = list(dict.fromkeys(platforms))
+    if "messenger" in platforms and "facebook" not in platforms:
+        raise AppError(422, "invalid_placements", "Messenger só funciona junto com o Facebook.")
+    if "threads" in platforms and "instagram" not in platforms:
+        raise AppError(422, "invalid_placements", "Threads só funciona junto com o Instagram.")
+    return platforms
+
+
+async def _apply_placements(
+    client: MetaClient,
+    adset_id: str,
+    platforms: list[str] | None,
+    fallback: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Grava as redes no conjunto e devolve o targeting enviado.
+
+    Lemos o targeting atual da Meta (e não o espelho local) para não apagar nada que tenha sido
+    ajustado no Gerenciador; só as chaves de posicionamento mudam.
+    """
+    current = await client.get(adset_id, {"fields": "targeting,destination_type"})
+    only = _ONLY_ON.get(str(current.get("destination_type") or ""))
+    if only and platforms != [only]:
+        where = PLATFORM_LABELS[only]
+        raise AppError(
+            422,
+            "single_platform_goal",
+            f"Este anúncio leva para um destino que só existe no {where}, então ele só "
+            f"pode aparecer no {where}. Para alcançar as duas redes, crie uma campanha "
+            "com outro destino (ex.: WhatsApp, site ou turbinar publicação).",
+        )
+    targeting = {
+        k: v
+        for k, v in (current.get("targeting") or fallback or {}).items()
+        if k not in _PLACEMENT_KEYS
+    }
+    if platforms:
+        targeting["publisher_platforms"] = platforms
+    await client.post(adset_id, {"targeting": targeting})
+    return targeting
+
+
+async def set_adset_placements(
+    db: AsyncSession,
+    adset: MetaAdSet,
+    platforms: list[str] | None,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> MetaAdSet:
+    """Troca onde o conjunto aparece. None = automático; lista = só essas redes."""
+    platforms = _check_platforms(platforms)
+    conn = await require_connection(db, ads=True)
+    async with client_for(conn, transport) as client:
+        adset.targeting = await _apply_placements(
+            client, adset.external_id, platforms, adset.targeting
+        )
+    await db.flush()
+    return adset
+
+
+async def copy_adset_for(
+    db: AsyncSession,
+    adset: MetaAdSet,
+    platform: str,
+    daily_budget: Decimal | None,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str:
+    """Duplica o conjunto (com os anúncios) para rodar só numa rede, com verba própria.
+
+    No automático a Meta põe o dinheiro onde o resultado sai mais barato, e com pouca verba vai
+    quase tudo para uma rede. Um conjunto separado garante investimento na outra. A cópia herda
+    o status do original (se o original está ativo, ela já começa a rodar).
+    """
+    if daily_budget is not None and daily_budget < MIN_DAILY_BUDGET:
+        raise AppError(422, "budget_too_low", f"Orçamento diário mínimo: R$ {MIN_DAILY_BUDGET}.")
+    conn = await require_connection(db, ads=True)
+    async with client_for(conn, transport) as client:
+        res = await client.post(
+            f"{adset.external_id}/copies",
+            {
+                "deep_copy": True,
+                "status_option": "INHERITED_FROM_SOURCE",
+                "rename_options": {"rename_suffix": f" - {PLATFORM_LABELS[platform]}"},
+            },
+        )
+        new_id = str(res.get("copied_adset_id") or res.get("id") or "")
+        if not new_id:
+            raise AppError(502, "meta_copy_failed", "A Meta não devolveu o conjunto copiado.")
+        targeting = await _apply_placements(client, new_id, [platform], adset.targeting)
+        if daily_budget is not None:
+            await client.post(new_id, {"daily_budget": to_minor(daily_budget)})
+    # Espelho local na hora; os anúncios copiados chegam na próxima sincronização (de hora em hora).
+    db.add(
+        MetaAdSet(
+            external_id=new_id,
+            campaign_external_id=adset.campaign_external_id,
+            name=f"{adset.name} - {PLATFORM_LABELS[platform]}",
+            status=adset.status,
+            effective_status=adset.effective_status,
+            daily_budget=daily_budget if daily_budget is not None else adset.daily_budget,
+            lifetime_budget=adset.lifetime_budget,
+            optimization_goal=adset.optimization_goal,
+            targeting=targeting,
+            start_time=adset.start_time,
+            end_time=adset.end_time,
+        )
+    )
+    await db.flush()
+    return new_id
+
+
 # --- Apoio ao assistente ------------------------------------------------------------------
 
 

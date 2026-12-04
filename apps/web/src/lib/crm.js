@@ -211,6 +211,11 @@ export const marketingApi = {
       method: 'PATCH',
       body: { daily_budget: dailyBudget },
     }),
+  // Investimento por rede (Facebook, Instagram...) e onde cada conjunto pode aparecer.
+  platforms: (id) => api(`/marketing/campaigns/${id}/platforms`),
+  setPlacements: (adsetId, platforms) =>
+    api(`/marketing/adsets/${adsetId}/placements`, { method: 'PUT', body: { platforms } }),
+  copyAdset: (adsetId, body) => api(`/marketing/adsets/${adsetId}/copy`, { method: 'POST', body }),
   geo: (q) => api(`/marketing/geo${toQuery({ q })}`),
   leadForms: () => api('/marketing/lead-forms'),
   preview: (body) => api('/marketing/campaigns/preview', { method: 'POST', body }),

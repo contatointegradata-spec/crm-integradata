@@ -1,4 +1,5 @@
 import io
+import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -365,3 +366,91 @@ async def test_scheduled_post_is_published_by_worker(
     await db.refresh(post)
     assert post.status == "published" and post.ig_media_id == "IGM1"
     assert isinstance(await db.get(MediaAsset, __import__("uuid").UUID(media["id"])), MediaAsset)
+
+
+async def test_platform_breakdown_and_placements(
+    logged_client: AsyncClient, meta: FakeMeta
+) -> None:
+    _wizard_routes(meta)
+    media = await _upload(logged_client)
+    await logged_client.post(
+        "/api/v1/marketing/campaigns", json={**WIZARD, "media_id": media["id"]}
+    )
+    meta.on(
+        "GET",
+        "C9/insights",
+        {
+            "data": [
+                {"publisher_platform": "facebook", "spend": "0.40", "impressions": "20"},
+                {"publisher_platform": "instagram", "spend": "2.49", "impressions": "161"},
+            ]
+        },
+    )
+    rows = (await logged_client.get("/api/v1/marketing/campaigns/C9/platforms")).json()
+    assert [r["label"] for r in rows] == ["Instagram", "Facebook"]
+    assert rows[0]["spend"] == "2.49" and rows[0]["impressions"] == 161
+
+    # Só Facebook: troca as redes e preserva o resto do público.
+    current = {
+        "geo_locations": {"countries": ["BR"]},
+        "publisher_platforms": ["instagram"],
+        "instagram_positions": ["stream"],
+    }
+    meta.on("GET", "S9", {"targeting": current, "destination_type": "WHATSAPP"})
+    meta.on("POST", "S9", {"success": True})
+    res = await logged_client.put(
+        "/api/v1/marketing/adsets/S9/placements", json={"platforms": ["facebook", "instagram"]}
+    )
+    assert res.status_code == 200, res.text
+    sent = json.loads(
+        [q for m, p, q in meta.calls if m == "POST" and p == "S9" and "targeting" in q][-1][
+            "targeting"
+        ]
+    )
+    assert sent == {
+        "geo_locations": {"countries": ["BR"]},
+        "publisher_platforms": ["facebook", "instagram"],
+    }
+    # Automático: sem publisher_platforms.
+    auto = await logged_client.put(
+        "/api/v1/marketing/adsets/S9/placements", json={"platforms": None}
+    )
+    assert auto.status_code == 200
+    assert "publisher_platforms" not in auto.json()["targeting"]
+
+    bad = await logged_client.put(
+        "/api/v1/marketing/adsets/S9/placements", json={"platforms": ["messenger"]}
+    )
+    assert bad.json()["code"] == "invalid_placements"
+    # Direct do Instagram só existe no Instagram.
+    meta.on("GET", "S9", {"targeting": current, "destination_type": "INSTAGRAM_DIRECT"})
+    direct = await logged_client.put(
+        "/api/v1/marketing/adsets/S9/placements", json={"platforms": None}
+    )
+    assert direct.status_code == 422 and direct.json()["code"] == "single_platform_goal"
+
+
+async def test_copy_adset_to_facebook(logged_client: AsyncClient, meta: FakeMeta) -> None:
+    _wizard_routes(meta)
+    media = await _upload(logged_client)
+    await logged_client.post(
+        "/api/v1/marketing/campaigns", json={**WIZARD, "media_id": media["id"]}
+    )
+    meta.on("POST", "S9/copies", {"copied_adset_id": "S10", "ad_object_ids": []})
+    meta.on("GET", "S10", {"targeting": {"geo_locations": {"countries": ["BR"]}}})
+    meta.on("POST", "S10", {"success": True})
+    low = await logged_client.post(
+        "/api/v1/marketing/adsets/S9/copy", json={"platform": "facebook", "daily_budget": "2"}
+    )
+    assert low.json()["code"] == "budget_too_low"
+    res = await logged_client.post(
+        "/api/v1/marketing/adsets/S9/copy", json={"platform": "facebook", "daily_budget": "15.00"}
+    )
+    assert res.status_code == 200, res.text
+    copy = next(a for a in res.json()["adsets"] if a["external_id"] == "S10")
+    assert copy["targeting"]["publisher_platforms"] == ["facebook"]
+    assert copy["daily_budget"] == "15.00" and copy["name"].endswith(" - Facebook")
+    copies = next(q for m, p, q in meta.calls if m == "POST" and p == "S9/copies")
+    assert copies["deep_copy"] == "true" and copies["status_option"] == "INHERITED_FROM_SOURCE"
+    budgets = [q.get("daily_budget") for m, p, q in meta.calls if m == "POST" and p == "S10"]
+    assert "1500" in budgets

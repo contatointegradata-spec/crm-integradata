@@ -578,3 +578,18 @@ Kiwify/Shopify.
 **Por quê:** webhooks não exigem app OAuth nem chamadas de saída, funcionam com qualquer produto
 das duas plataformas e reaproveitam o fluxo já testado de oportunidade ganha → CAPI. Um pedido
 pago nunca volta para pendente/abandonado, porque as plataformas não garantem a ordem dos avisos.
+
+## ADR-061 — Posicionamentos por conjunto e cópia por rede
+
+**Decisão:** a campanha mostra o investimento por rede (`/campaigns/{id}/platforms`, insights com
+`breakdowns=publisher_platform`). Cada conjunto pode trocar os posicionamentos
+(`PUT /adsets/{id}/placements`: lê o targeting atual na Meta e só troca `publisher_platforms` e as
+`*_positions`; `null` = Advantage+) e pode ser copiado para uma rede só
+(`POST /adsets/{id}/copy`: `/{adset}/copies` com `deep_copy`, status herdado, verba própria).
+Destinos de uma rede só (Direct/Perfil do Instagram, Messenger, curtidas da Página) recusam a
+troca com uma mensagem clara.
+**Por quê:** marcar Facebook e Instagram não divide a verba; a Meta otimiza pelo menor custo e,
+com orçamento pequeno, entrega quase tudo numa rede. Um conjunto separado por rede é a forma
+suportada de garantir investimento em cada uma. Anúncios de mensagem com vários destinos
+(`MESSAGING_INSTAGRAM_DIRECT_MESSENGER...`) exigem outro formato de criativo
+(`asset_feed_spec`) e ficam para depois.

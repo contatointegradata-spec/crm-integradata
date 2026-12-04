@@ -280,6 +280,28 @@ class CampaignRow(CampaignOut):
     messages: int = 0
 
 
+class PlacementsIn(BaseModel):
+    # None = automático (Advantage+); lista = só essas redes.
+    platforms: (
+        list[Literal["facebook", "instagram", "messenger", "audience_network", "threads"]] | None
+    ) = Field(default=None, min_length=1)
+
+
+class AdSetCopyIn(BaseModel):
+    platform: Literal["facebook", "instagram"]
+    # Vazio: a cópia fica com o mesmo orçamento do original.
+    daily_budget: Decimal | None = None
+
+
+class PlatformDelivery(BaseModel):
+    platform: str
+    label: str
+    spend: Decimal
+    impressions: int
+    reach: int
+    clicks: int
+
+
 class CampaignDetail(CampaignOut):
     adsets: list[AdSetOut]
     ads: list[AdOut]

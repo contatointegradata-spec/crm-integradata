@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import BaseButton from '@/components/ui/BaseButton.vue'
+import BaseSelect from '@/components/ui/BaseSelect.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
 import MoneyInput from '@/components/ui/MoneyInput.vue'
 import SkeletonBlock from '@/components/ui/SkeletonBlock.vue'
@@ -101,6 +102,83 @@ const saveBudget = useMutation({
   },
   onError: (err) => toast.error(errorMessage(err)),
 })
+
+// --- Onde o anúncio aparece -------------------------------------------------------------
+// Investimento por rede desde o início (a Meta devolve só as redes que já veicularam).
+const platforms = useQuery({
+  queryKey: computed(() => ['marketing', 'campaign', openId.value, 'platforms']),
+  queryFn: () => marketingApi.platforms(openId.value),
+  enabled: computed(() => Boolean(openId.value)),
+})
+const platformTotal = computed(() =>
+  (platforms.data.value ?? []).reduce((sum, r) => sum + Number(r.spend), 0),
+)
+
+// Opções simples; null = automático (Advantage+: a Meta distribui entre as redes).
+const PLACEMENT_OPTIONS = [
+  { value: 'auto', label: 'Automático (Advantage+): todas as redes, a Meta escolhe' },
+  { value: 'facebook,instagram', label: 'Facebook e Instagram' },
+  { value: 'facebook', label: 'Só Facebook' },
+  { value: 'instagram', label: 'Só Instagram' },
+]
+const placementChoice = ref({})
+function placementOf(adset) {
+  const list = adset.targeting?.publisher_platforms
+  if (!list?.length) return 'auto'
+  return [...list].sort().join(',')
+}
+function placementOptions(adset) {
+  const current = placementOf(adset)
+  if (PLACEMENT_OPTIONS.some((o) => o.value === current)) return PLACEMENT_OPTIONS
+  // Combinação feita no Gerenciador (ex.: com Messenger): mostra como está.
+  return [
+    ...PLACEMENT_OPTIONS,
+    { value: current, label: `Atual: ${current.replaceAll(',', ', ')}` },
+  ]
+}
+const savePlacements = useMutation({
+  mutationFn: ({ id, value }) =>
+    marketingApi.setPlacements(id, value === 'auto' ? null : value.split(',')),
+  onSuccess: (_, { id }) => {
+    delete placementChoice.value[id]
+    invalidate()
+    toast.success('Posicionamentos atualizados na Meta')
+  },
+  onError: (err) => toast.error(errorMessage(err)),
+})
+
+// Cópia do conjunto (com os anúncios) rodando só numa rede, com verba própria.
+const copyBudgets = ref({})
+const copyAdset = useMutation({
+  mutationFn: ({ id, platform, budget }) =>
+    marketingApi.copyAdset(id, { platform, daily_budget: budget || null }),
+  onSuccess: (_, { platform }) => {
+    invalidate()
+    toast.success(
+      `Conjunto criado só para o ${platform === 'facebook' ? 'Facebook' : 'Instagram'}. ` +
+        'Os anúncios aparecem aqui na próxima sincronização.',
+    )
+  },
+  onError: (err) => toast.error(errorMessage(err)),
+})
+async function askCopy(adset, platform) {
+  const name = platform === 'facebook' ? 'Facebook' : 'Instagram'
+  const budget = copyBudgets.value[adset.external_id] ?? adset.daily_budget
+  const ok = await confirm({
+    title: `Criar cópia só para o ${name}?`,
+    message:
+      `O conjunto e os anúncios são copiados para rodar só no ${name}` +
+      (budget ? `, com ${formatBRL(budget)}/dia` : '') +
+      '. É uma verba a mais: o conjunto original continua como está.',
+    confirmLabel: 'Criar cópia',
+  })
+  if (ok) copyAdset.mutate({ id: adset.external_id, platform, budget })
+}
+// Rede que falta no conjunto (ex.: só Instagram → oferece Facebook). Por padrão, o Facebook.
+function missingPlatform(adset) {
+  const list = adset.targeting?.publisher_platforms ?? []
+  return list.length === 1 && list[0] === 'facebook' ? 'instagram' : 'facebook'
+}
 
 const wizardOpen = ref(false)
 function onCreated(campaign) {
@@ -276,6 +354,33 @@ const { connectRoute } = useMarketingAccounts()
           Atualizado em {{ formatDateTime(detail.data.value.synced_at) }}
         </p>
 
+        <section v-if="platforms.data.value?.length">
+          <h3 class="mb-2 font-medium">Onde está aparecendo</h3>
+          <ul class="space-y-2">
+            <li v-for="r in platforms.data.value" :key="r.platform" class="text-sm">
+              <div class="flex justify-between gap-2">
+                <span>{{ r.label }}</span>
+                <span class="tabular-nums text-muted">
+                  {{ formatBRL(r.spend) }} · {{ fmtInt(r.impressions) }} impressões
+                </span>
+              </div>
+              <div class="mt-1 h-1.5 rounded-full bg-surface" aria-hidden="true">
+                <div
+                  class="h-1.5 rounded-full bg-brand"
+                  :style="{
+                    width: `${platformTotal ? (Number(r.spend) / platformTotal) * 100 : 0}%`,
+                  }"
+                />
+              </div>
+            </li>
+          </ul>
+          <p class="mt-2 text-xs text-muted">
+            A Meta coloca o dinheiro onde o resultado sai mais barato: com pouca verba é comum ir
+            quase tudo para uma rede só, mesmo com as duas marcadas. Para garantir investimento no
+            Facebook, use "Criar cópia só para o Facebook" no conjunto abaixo.
+          </p>
+        </section>
+
         <section>
           <h3 class="mb-2 font-medium">Conjuntos de anúncios</h3>
           <ul class="space-y-3">
@@ -319,6 +424,58 @@ const { connectRoute } = useMarketingAccounts()
               <p v-else-if="s.daily_budget" class="mt-1 text-xs text-muted">
                 Orçamento: {{ formatBRL(s.daily_budget) }}/dia
               </p>
+              <form
+                v-if="isAdmin"
+                class="mt-3 flex items-end gap-2"
+                @submit.prevent="
+                  savePlacements.mutate({
+                    id: s.external_id,
+                    value: placementChoice[s.external_id] ?? placementOf(s),
+                  })
+                "
+              >
+                <BaseSelect
+                  :model-value="placementChoice[s.external_id] ?? placementOf(s)"
+                  label="Onde aparece"
+                  class="min-w-0 flex-1"
+                  :options="placementOptions(s)"
+                  @update:model-value="(v) => (placementChoice[s.external_id] = v)"
+                />
+                <BaseButton
+                  type="submit"
+                  size="sm"
+                  :disabled="(placementChoice[s.external_id] ?? placementOf(s)) === placementOf(s)"
+                  :loading="
+                    savePlacements.isPending.value &&
+                    savePlacements.variables.value?.id === s.external_id
+                  "
+                >
+                  Salvar
+                </BaseButton>
+              </form>
+              <form
+                v-if="isAdmin && s.daily_budget !== null"
+                class="mt-3 flex items-end gap-2 border-t border-border pt-3"
+                @submit.prevent="askCopy(s, missingPlatform(s))"
+              >
+                <MoneyInput
+                  :model-value="copyBudgets[s.external_id] ?? s.daily_budget"
+                  :label="`Verba da cópia (${missingPlatform(s) === 'facebook' ? 'Facebook' : 'Instagram'})`"
+                  class="w-44"
+                  @update:model-value="(v) => (copyBudgets[s.external_id] = v)"
+                />
+                <BaseButton
+                  type="submit"
+                  size="sm"
+                  variant="secondary"
+                  :loading="
+                    copyAdset.isPending.value && copyAdset.variables.value?.id === s.external_id
+                  "
+                >
+                  Criar cópia só para o
+                  {{ missingPlatform(s) === 'facebook' ? 'Facebook' : 'Instagram' }}
+                </BaseButton>
+              </form>
             </li>
           </ul>
           <p class="mt-2 text-xs text-muted">

@@ -53,11 +53,9 @@ LABELS = {
     "create_opportunity": "Criar oportunidade",
     "move_opportunity_stage": "Mover oportunidade",
     "pause_campaign": "Pausar campanha",
-    "search_leads": "Buscar leads (gasta créditos)",
-    "import_leads": "Importar leads",
 }
 # Só administradores (mesma regra da tela).
-ADMIN_ONLY = {"pause_campaign", "search_leads", "import_leads"}
+ADMIN_ONLY = {"pause_campaign"}
 
 SYSTEM = (
     INSTRUCTIONS

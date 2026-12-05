@@ -375,9 +375,6 @@ async def create_meeting(
         body=topic,
         meta={"google_event_id": event.get("id"), "meet": meet, "start": start.isoformat()},
     )
-    from app.modules.followups.service import stop_for_contact
-
-    await stop_for_contact(db, contact.id, "reunião agendada")
     await db.flush()
     return {
         "event_id": event.get("id"),

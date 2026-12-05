@@ -34,12 +34,10 @@ from app.modules.custom_fields.router import router as custom_fields_router
 from app.modules.dashboard.reports import router as reports_router
 from app.modules.dashboard.router import router as dashboard_router
 from app.modules.dedupe.router import router as dedupe_router
-from app.modules.followups.router import router as followups_router
 from app.modules.forms.router import router as forms_router
 from app.modules.google.router import router as google_router
 from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
-from app.modules.leads.router import router as leads_router
 from app.modules.marketing.router import media_router
 from app.modules.marketing.router import router as marketing_router
 from app.modules.opportunities.router import router as opportunities_router
@@ -172,10 +170,8 @@ def create_app() -> FastAPI:
         automations_router,
         marketing_router,
         media_router,
-        leads_router,
         catalog_router,
         conversations_router,
-        followups_router,
         google_router,
         assistant_router,
         sales_router,

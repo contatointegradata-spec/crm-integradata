@@ -137,7 +137,7 @@ cada minuto e tentam de novo se a Meta falhar.
    semanas.
 3. Em **Públicos**, crie "Interagiu com a Página/Instagram – 60 dias".
 4. **Leads** ou **Vendas** (WhatsApp, formulário ou site) só para esse público, com o Público
-   Advantage+ desligado. Os leads entram no CRM e o follow-up cuida do resto.
+   Advantage+ desligado. Os leads entram no CRM.
 5. Com clientes no CRM, crie a **lista do CRM** e um **semelhante 1%** para escalar.
 
 ### Prévia do anúncio

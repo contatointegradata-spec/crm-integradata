@@ -24,10 +24,8 @@ from app.modules.contracts.models import (
     Installment,
 )
 from app.modules.custom_fields.models import CustomFieldDefinition
-from app.modules.followups.models import Cadence, FollowupMessage, FollowupRun
 from app.modules.forms.models import Form
 from app.modules.google.models import GoogleConnection
-from app.modules.leads.models import LeadPlaceCache, LeadResult, LeadSearch
 from app.modules.marketing.models import (
     MarketingAccount,
     MediaAsset,
@@ -55,7 +53,6 @@ __all__ = [
     "Automation",
     "AutomationRun",
     "Base",
-    "Cadence",
     "CaptureEvent",
     "CaptureSource",
     "Company",
@@ -69,14 +66,9 @@ __all__ = [
     "ContractTemplate",
     "ContractVersion",
     "CustomFieldDefinition",
-    "FollowupMessage",
-    "FollowupRun",
     "Form",
     "GoogleConnection",
     "Installment",
-    "LeadPlaceCache",
-    "LeadResult",
-    "LeadSearch",
     "MarketingAccount",
     "MediaAsset",
     "MetaAd",

@@ -24,8 +24,6 @@ const EVENTS = {
   'opportunity.created': 'Oportunidade criada',
   'opportunity.stage_changed': 'Oportunidade mudou de etapa',
   'lead.qualified': 'Lead qualificado no WhatsApp',
-  // O CRM pede ao n8n (fluxo 07) que escreva e envie um follow-up.
-  'followup.due': 'Follow-up a enviar (fluxo 07 do n8n)',
   'marketing.client_lead': 'Lead de cliente de tráfego (Lead Ads)',
   'sale.paid': 'Venda aprovada (Kiwify/Shopify)',
   'sale.refunded': 'Venda reembolsada',

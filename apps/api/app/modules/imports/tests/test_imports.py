@@ -84,3 +84,32 @@ async def test_companies_import(logged_client: AsyncClient) -> None:
     assert [e["row"] for e in res["errors"]] == [3, 4]
     names = [c["name"] for c in (await logged_client.get("/api/v1/companies")).json()["items"]]
     assert names == ["Integra", "Só Razão Ltda"]
+
+
+async def test_companies_template_row_imports_without_tags(logged_client: AsyncClient) -> None:
+    """A linha de exemplo de docs/modelos/empresas.csv (já mapeada) entra sem erro e sem tag."""
+    row = {
+        "name": "Clínica Exemplo",
+        "legal_name": "CLINICA EXEMPLO LTDA",
+        "cnpj": "11.222.333/0001-81",
+        "email": "contato@clinicaexemplo.com.br",
+        "phone": "(34) 99876-5432",
+        "website": "clinicaexemplo.com.br",
+        "instagram": "@clinicaexemplo",
+        "segment": "Clínica médica",
+        "size": "ME",
+        "address": "Rua Major Gote, 100 - Centro",
+        "city": "Patos de Minas",
+        "state": "MG",
+        "zip_code": "38700-001",
+        "source": "Prospecção CNPJ",
+        "tags": "",
+        "notes": "CNAE 8630503 · aberta em 10/03/2026 · celular direto",
+    }
+    res = await logged_client.post(f"{URL}/companies", json={"rows": [row], "dry_run": False})
+    assert res.status_code == 200, res.text
+    assert res.json()["created"] == 1 and res.json()["errors"] == []
+    items = (await logged_client.get("/api/v1/companies", params={"q": "Exemplo"})).json()["items"]
+    company = (await logged_client.get(f"/api/v1/companies/{items[0]['id']}")).json()
+    assert company["cnpj"] == "11222333000181" and company["size"] == "me"
+    assert company["phone"] == "+5534998765432" and company["tags"] == []

@@ -1,9 +1,9 @@
 # CRM Integradata
 
 CRM interno e exclusivo da **Integradata** (Patos de Minas - MG): contatos, empresas, pipeline,
-contratos, captura de leads via n8n, busca de leads com IA e integração MCP com o Claude.
+contratos, captura de leads via n8n, importação de planilhas e integração MCP com o Claude.
 
-> **Status:** Fase 3 concluída (captura, formulários, automações, relatórios, auditoria) e módulo **Marketing** (Meta: dashboard, campanhas, publicações, Lead Ads). Fase 4 concluída: MCP e busca de leads com IA.
+> **Status:** Fase 3 concluída (captura, formulários, automações, relatórios, auditoria) e módulo **Marketing** (Meta: dashboard, campanhas, publicações, Lead Ads). Fase 4 concluída: MCP. A busca de leads e o follow-up foram removidos (ADR-063): a prospecção entra por importação de planilha em Empresas.
 > Ver [roadmap](#roadmap) e [integrações](docs/integrations.md).
 > Uso restrito, todos os direitos reservados ([LICENSE](LICENSE)).
 
@@ -172,7 +172,7 @@ build do front, validação do compose e build das imagens Docker.
 
 - **Ctrl/⌘ + K**: paleta de comandos · **/**: buscar · **?**: atalhos · **N**: novo · **[**: recolher menu
 - **G** depois **H/C/E/P/O/T/A/L/R/S**: Hoje, Contatos, Empresas, Pipeline, Contratos, Tarefas,
-  Captura, Buscar leads, Relatórios, Configurações
+  Captura, Relatórios, Configurações
 - Tema: tokens em [`apps/web/src/styles/tokens.css`](apps/web/src/styles/tokens.css). Para trocar
   a cor da marca, edite `--color-brand*`.
 
@@ -196,7 +196,7 @@ Produção: **https://crm.integradata.app.br**, atrás do nginx compartilhado da
 - [x] **Fase 3 — Captura e Integrações:** webhooks de captura (log, reprocessar, idempotência), API Keys,
   webhooks de saída (HMAC + retentativas), n8n, formulários embutíveis, automações, relatórios, auditoria
 - [x] **Marketing (Meta):** dashboard com ROAS real, campanhas com os 6 objetivos da Meta (site, WhatsApp, Messenger, Direct, ligações, app, vídeo, carrossel), públicos de remarketing/semelhantes, pixel + Conversions API, publicações FB/IG agendadas, Lead Ads e **clientes de tráfego** (contas separadas, relatório PDF/link, alertas) ([guia](docs/meta.md))
-- [x] **Fase 4 — MCP e Busca de leads com IA** ([MCP](docs/mcp.md) · [busca de leads](docs/leads.md))
+- [x] **Fase 4 — MCP** ([MCP](docs/mcp.md)); busca de leads removida depois ([importar empresas](docs/importar-empresas.md))
 - [x] **Fase 5 — Endurecimento e deploy:** cabeçalhos de segurança no Caddy, backup diário automático
   (com cópia externa opcional via rclone), documentação dentro do CRM (menu **Documentação**, `G D`) e
   campanhas da Meta de todos os objetivos de Página/Instagram pelo assistente

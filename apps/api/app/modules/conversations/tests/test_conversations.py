@@ -2,7 +2,6 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.followups.models import FollowupRun
 from app.modules.webhooks.models import WebhookDelivery
 
 BASE = "/api/v1/conversations"
@@ -34,9 +33,7 @@ async def test_inbound_creates_contact_and_logs_message(logged_client: AsyncClie
     assert sum(1 for a in items if a["kind"] == "whatsapp") == 2
 
 
-async def test_qualify_moves_to_qualified_and_starts_followup(
-    logged_client: AsyncClient, db: AsyncSession
-) -> None:
+async def test_qualify_moves_to_qualified(logged_client: AsyncClient, db: AsyncSession) -> None:
     await logged_client.post(
         "/api/v1/webhooks",
         json={
@@ -60,22 +57,14 @@ async def test_qualify_moves_to_qualified_and_starts_followup(
     assert lead["interest"] == "Automação"
     assert lead["status"] == "prospect"
 
-    runs = list((await db.execute(select(FollowupRun))).scalars())
-    assert len(runs) == 1 and runs[0].status == "active"
     events = [d.event for d in (await db.execute(select(WebhookDelivery))).scalars()]
     assert "lead.qualified" in events
 
-    # Qualificar de novo não duplica o follow-up nem a oportunidade.
-    await logged_client.post(
+    # Qualificar de novo não duplica a oportunidade.
+    again = await logged_client.post(
         f"{BASE}/qualify", json={"phone": "34991230000", "name": "Carlos", "interest": "Site"}
     )
-    assert len(list((await db.execute(select(FollowupRun))).scalars())) == 1
-
-    # O lead respondeu: o follow-up para.
-    await logged_client.post(f"{BASE}/inbound", json={"phone": "34991230000", "text": "Oi!"})
-    db.expire_all()
-    run = (await db.execute(select(FollowupRun))).scalar_one()
-    assert run.status == "stopped" and run.stop_reason == "respondeu"
+    assert again.json()["opportunity_id"] == lead["opportunity_id"]
 
 
 async def test_outbound_and_inbound_move_new_lead_forward(logged_client: AsyncClient) -> None:

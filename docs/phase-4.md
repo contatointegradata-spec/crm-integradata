@@ -1,5 +1,7 @@
 # Fase 4 — MCP e busca de leads com IA (análise)
 
+> **Histórico.** A busca de leads (Parte B) foi removida depois (ADR-063); o MCP continua.
+
 > Documento de planejamento (02/12/2026). Nada aqui está implementado ainda; a Fase 4 começa com
 > o "segue" do dono. Base: briefing §6 e §7, estado do código após a Fase 3 e o módulo Marketing.
 

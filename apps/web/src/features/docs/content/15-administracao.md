@@ -26,7 +26,7 @@ docker compose up -d --force-recreate api worker
 
 O `restart` **não** relê o `.env`. Variáveis importantes: `SECRET_KEY`, `ENCRYPTION_KEY` (guarde
 uma cópia: sem ela os tokens da Meta e do Google precisam ser reconectados), `ANTHROPIC_API_KEY`,
-`GOOGLE_PLACES_API_KEY`, `FOLLOWUP_DAILY_LIMIT`, `MEETING_*`.
+`MEETING_*`.
 
 ### Backup
 

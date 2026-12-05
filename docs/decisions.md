@@ -607,3 +607,20 @@ botão padrão, e devolve `warnings` que a tela mostra.
 em objetivos antigos; para ODAX + WhatsApp não há garantia. Tentar e cair para o anúncio padrão
 entrega o melhor resultado possível sem bloquear a criação. Reels ficam de fora até confirmar o
 nome do posicionamento.
+
+## ADR-063 — Remover a busca de leads e o follow-up; prospecção entra por planilha
+
+**Decisão:** saem do CRM a busca de leads por IA (`modules/leads`, Google Places, tela Buscar
+leads, tools MCP `search_leads`/`import_leads`) e as cadências de follow-up (`modules/followups`,
+tela Follow-up, jobs `followups_due`/`followups_remarketing`, evento `followup.due`, fluxo 07 do
+n8n). A migração 0015 apaga as tabelas `lead_*` e `followup_*` e tira `followup.due` dos destinos de
+webhook (o downgrade recria as tabelas vazias). A prospecção é feita fora (buscador de CNPJ no
+Colab) e entra por **Empresas › Importar** (CSV), sem tag e sem contato. Formato em
+`docs/importar-empresas.md`, modelo em `docs/modelos/empresas.csv`.
+**Por quê:** a Places API é paga e uma cópia local da base da Receita custaria disco e CPU na VPS;
+o dono prefere tratar a planilha e escolher quem abordar. O follow-up automático saiu junto, por
+decisão do dono. Exceção à regra de migração compatível: depois dela, a versão anterior do código
+não encontra as tabelas (o rollback de código precisa do `alembic downgrade 0014`).
+**Mantidos:** funil do WhatsApp (`modules/conversations`), catálogo, Google Agenda, captura e o
+tipo de tarefa "follow-up". Mensagens antigas com `kind="followup"` continuam válidas.
+

@@ -135,11 +135,6 @@ async def emit_event(db: AsyncSession, event: str, data: dict[str, Any]) -> int:
     """
     from app.modules.automations.service import enqueue
 
-    if event == "opportunity.stage_changed":
-        # Follow-up: para ao chegar em reunião/ganho/perdido e inicia cadências por etapa.
-        from app.modules.followups.service import on_stage_changed
-
-        await on_stage_changed(db, data)
     await enqueue(db, event, _jsonable(data))
     # Conversions API da Meta: Lead / Lead qualificado / Compra (só grava na fila).
     from app.modules.marketing.capi import on_event as capi_on_event

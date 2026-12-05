@@ -150,9 +150,6 @@ async def inbound(
     contact.last_activity_at = now
     if opp is not None:
         await _move_forward(db, opp, await funnel.stage(db, funnel.CONTACTED), actor)
-    from app.modules.followups.service import stop_for_contact
-
-    await stop_for_contact(db, contact.id, "respondeu")
     await db.flush()
     return await summary(db, contact, is_new=is_new)
 
@@ -241,9 +238,6 @@ async def qualify(
             "notes": notes,
         },
     )
-    from app.modules.followups.service import start_for_trigger
-
-    await start_for_trigger(db, "lead.qualified", contact.id, opp.id)
     return await summary(db, contact, is_new=is_new)
 
 

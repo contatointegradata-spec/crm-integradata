@@ -16,8 +16,7 @@ Você não precisa digitar nada: a plataforma avisa o CRM a cada venda e o CRM o
 - O contato é encontrado pelo **e-mail** ou **telefone**; se não existir, é criado.
 - O mesmo aviso repetido não duplica nada. Uma venda paga não volta para "aguardando".
 - As UTMs do pedido (`utm_source`, `utm_campaign`…) aparecem na coluna **Origem**.
-- Use a tag `carrinho-abandonado` numa [automação](#automacoes) ou cadência de follow-up para
-  recuperar a venda.
+- Use a tag `carrinho-abandonado` numa [automação](#automacoes) para recuperar a venda.
 
 ### Configurar a Kiwify
 

@@ -12,8 +12,8 @@ import BaseDialog from '@/components/ui/BaseDialog.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import { useToast } from '@/composables/useToast'
-import { IMPORT_FIELDS, guessMapping, mapRows } from '@/features/imports/fields'
-import { parseCsvWithHeader } from '@/lib/csv'
+import { COMPANY_TEMPLATE, IMPORT_FIELDS, guessMapping, mapRows } from '@/features/imports/fields'
+import { downloadCsv, parseCsvWithHeader } from '@/lib/csv'
 import { customFieldsApi, importsApi } from '@/lib/crm'
 import { CONTACT_STATUS, errorMessage } from '@/lib/format'
 
@@ -184,6 +184,14 @@ const duplicateOptions = computed(() => [
       </label>
       <p class="mt-3 text-xs text-muted">
         Dica: exporte da planilha com “Salvar como → CSV”. Nada é gravado antes da pré-visualização.
+        <button
+          v-if="entity === 'companies'"
+          type="button"
+          class="text-brand-fg hover:underline"
+          @click="downloadCsv('modelo-empresas.csv', COMPANY_TEMPLATE)"
+        >
+          Baixar planilha modelo
+        </button>
       </p>
     </div>
 

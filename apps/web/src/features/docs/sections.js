@@ -34,7 +34,7 @@ export const DOC_SECTIONS = [
   { id: 'tarefas', title: 'Tarefas e Hoje', icon: ListChecks, source: md('05-tarefas') },
   { id: 'captura', title: 'Captura e formulários', icon: Inbox, source: md('06-captura') },
   { id: 'automacoes', title: 'Automações', icon: Workflow, source: md('07-automacoes') },
-  { id: 'leads', title: 'Leads e follow-up', icon: Sparkles, source: md('08-leads') },
+  { id: 'leads', title: 'Importar empresas e funil', icon: Sparkles, source: md('08-leads') },
   { id: 'whatsapp-e-n8n', title: 'WhatsApp e n8n', icon: MessageCircle, source: md('09-whatsapp') },
   { id: 'google-agenda', title: 'Google Agenda', icon: CalendarDays, source: md('10-google') },
   {

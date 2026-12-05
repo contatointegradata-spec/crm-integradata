@@ -83,3 +83,8 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
 - [x] Removidos (ADR-063): busca de leads (`modules/leads`, Google Places) e follow-up
   (`modules/followups`, evento `followup.due`, fluxo 07). Prospecção é feita fora e entra por
   Empresas › Importar (CSV; formato em `docs/importar-empresas.md`)
+- [x] Prospecção por nicho (`modules/prospecting`, `/prospeccao`, ADR-064): nicho = tag + roteiro;
+  gatilho `company.tagged` (emitido por `companies.service.emit_tagged`) → ação `prospect_whatsapp`
+  → fila `prospect_items`; job `prospect_dispatch` (minuto) emite `prospect.due` com ritmo/janela/
+  limite e modo teste; n8n 09 confirma em `/prospecting/items/{id}/sent|skipped|failed`;
+  `niche` no resumo do lead (`conversations.summary`) para o agente 02. Docs `20-prospeccao.md`

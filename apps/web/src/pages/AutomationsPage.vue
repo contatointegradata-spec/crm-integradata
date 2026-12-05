@@ -15,7 +15,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from '@/composables/useToast'
 import AutomationDialog from '@/features/automations/AutomationDialog.vue'
 import { describeAction, OPS, RUN_STATUS } from '@/features/automations/constants'
-import { automationsApi, pipelinesApi, usersApi } from '@/lib/crm'
+import { automationsApi, pipelinesApi, prospectingApi, usersApi } from '@/lib/crm'
 import { errorMessage, formatDateTime, timeAgo } from '@/lib/format'
 
 const toast = useToast()
@@ -40,7 +40,12 @@ const stages = computed(() =>
     p.stages.map((s) => ({ ...s, pipelineName: p.name })),
   ),
 )
-const ctx = computed(() => ({ stages: stages.value, users: users.data.value ?? [] }))
+const niches = useQuery({ queryKey: ['prospecting', 'niches'], queryFn: prospectingApi.niches })
+const ctx = computed(() => ({
+  stages: stages.value,
+  users: users.data.value ?? [],
+  niches: niches.data.value ?? [],
+}))
 const triggerLabel = (key) => triggers.data.value?.find((t) => t.key === key)?.label ?? key
 const fieldLabel = (trigger, path) =>
   triggers.data.value?.find((t) => t.key === trigger)?.fields.find((f) => f.path === path)?.label ??

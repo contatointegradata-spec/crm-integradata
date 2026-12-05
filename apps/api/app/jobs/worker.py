@@ -14,6 +14,8 @@ Jobs:
 - `sync_meta` (toda hora): campanhas e métricas da Meta, se conectada.
 - `publish_posts` (todo minuto): publicações agendadas no Facebook/Instagram.
 - `send_capi` (todo minuto): eventos da Conversions API (Lead, Lead qualificado, Compra).
+- `prospect_dispatch` (todo minuto): libera o próximo item da fila de prospecção por nicho
+  (evento `prospect.due` para o n8n), respeitando horário, limite diário e intervalo.
 """
 
 import logging
@@ -140,6 +142,20 @@ async def publish_posts(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
+async def prospect_dispatch(ctx: dict[str, Any]) -> dict[str, Any]:
+    """A cada minuto: no máximo uma empresa da fila de prospecção vai para o n8n."""
+    from app.modules.prospecting.service import dispatch_due
+    from app.modules.webhooks.service import kick_if_needed
+
+    async with get_sessionmaker()() as db:
+        result = await dispatch_due(db)
+        await db.commit()
+        await kick_if_needed(db)  # entrega o webhook já, sem esperar o próximo minuto
+    if result.get("status") == "dispatched":
+        logger.info("prospecção liberada", extra=result)
+    return result
+
+
 async def startup(ctx: dict[str, Any]) -> None:
     setup_logging(get_settings().log_level)
     logger.info("worker iniciado")
@@ -154,6 +170,7 @@ class WorkerSettings:
         sync_meta,
         publish_posts,
         send_capi,
+        prospect_dispatch,
     ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
@@ -162,6 +179,7 @@ class WorkerSettings:
         cron(automation_schedule, hour=10, minute=15),  # 07:15 em Brasília
         cron(publish_posts, second=30),  # todo minuto (no segundo 30)
         cron(send_capi, second=45),  # todo minuto (no segundo 45)
+        cron(prospect_dispatch, second=15),  # todo minuto (no segundo 15)
         cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
     ]
     on_startup = startup

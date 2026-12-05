@@ -13,6 +13,7 @@ import {
   FileSignature,
   Inbox,
   ListChecks,
+  Radar,
   Settings,
   SquareKanban,
   Sun,
@@ -173,6 +174,15 @@ export const NAV_ITEMS = [
     hotkey: 'u',
     phase: 3,
     description: 'Quando algo acontece no CRM: conferir condições e executar ações.',
+  },
+  {
+    name: 'prospecting',
+    path: '/prospeccao',
+    label: 'Prospecção',
+    icon: Radar,
+    hotkey: 'n',
+    phase: 5,
+    description: 'Nichos com roteiro próprio: marcar a tag na empresa agenda a 1ª mensagem.',
   },
   {
     name: 'sales',

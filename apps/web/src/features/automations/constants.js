@@ -15,6 +15,7 @@ export const ACTIONS = {
   move_stage: 'Mover oportunidade de etapa',
   assign_owner: 'Definir responsável',
   call_webhook: 'Chamar webhook (n8n)',
+  prospect_whatsapp: 'Prospectar no WhatsApp (fila do nicho)',
 }
 
 export const RUN_STATUS = {
@@ -24,7 +25,7 @@ export const RUN_STATUS = {
   error: { label: 'Erro', tone: 'danger' },
 }
 
-export function describeAction(action, { stages = [], users = [] } = {}) {
+export function describeAction(action, { stages = [], users = [], niches = [] } = {}) {
   const p = action.params ?? {}
   switch (action.type) {
     case 'create_task':
@@ -37,6 +38,8 @@ export function describeAction(action, { stages = [], users = [] } = {}) {
       return `Responsável: ${users.find((u) => u.id === p.user_id)?.name ?? 'usuário'}`
     case 'call_webhook':
       return `Chamar ${p.url ?? 'webhook'}`
+    case 'prospect_whatsapp':
+      return `Pôr na fila do nicho “${niches.find((n) => n.id === p.niche_id)?.name ?? 'nicho'}”`
     default:
       return action.type
   }

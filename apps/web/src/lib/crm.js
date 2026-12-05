@@ -258,6 +258,21 @@ export const assistantApi = {
 
 // --- Vendas: Kiwify e Shopify (ADR-060) ---
 
+// Prospecção por nicho (ADR-064): roteiros, fila de envios e ritmo
+export const prospectingApi = {
+  niches: () => api('/prospecting/niches'),
+  createNiche: (body) => api('/prospecting/niches', { method: 'POST', body }),
+  updateNiche: (id, body) => api(`/prospecting/niches/${id}`, { method: 'PATCH', body }),
+  removeNiche: (id) => api(`/prospecting/niches/${id}`, { method: 'DELETE' }),
+  items: (params) => api(`/prospecting/items${toQuery(params)}`),
+  enqueue: (body) => api('/prospecting/items', { method: 'POST', body }),
+  cancel: (id) => api(`/prospecting/items/${id}/cancel`, { method: 'POST' }),
+  cancelQueued: (params) =>
+    api(`/prospecting/items/cancel-queued${toQuery(params)}`, { method: 'POST' }),
+  settings: () => api('/prospecting/settings'),
+  saveSettings: (body) => api('/prospecting/settings', { method: 'PUT', body }),
+}
+
 export const salesApi = {
   channels: () => api('/sales/channels'),
   saveChannel: (provider, body) => api(`/sales/channels/${provider}`, { method: 'PUT', body }),

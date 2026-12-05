@@ -35,6 +35,12 @@ A captura (`/capture/webhook/{slug}`) também aceita esta API Key, então os flu
 
 O telefone pode vir em qualquer formato (`5534991234567`, `(34) 99123-4567`, com ou sem o 9).
 
+## Prospecção por nicho (fluxo 09)
+
+Para abordar **empresas** por nicho (tag na empresa → fila → 1ª mensagem escrita pela IA), use o
+menu **Prospecção** do CRM e o fluxo **09 - Prospecção por nicho**. Guia completo na
+documentação do CRM (seção "Prospecção por nicho") e no ADR-064.
+
 ## Prospecção disparada pelo CRM (fluxo 08)
 
 Para mandar a primeira abordagem a um lead cadastrado no próprio CRM:

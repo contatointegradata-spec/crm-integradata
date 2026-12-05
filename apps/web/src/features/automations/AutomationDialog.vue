@@ -1,6 +1,6 @@
 <script setup>
 /** Montar uma automação: Quando (gatilho) → Se (condições, todas) → Então (ações, em ordem). */
-import { useMutation } from '@tanstack/vue-query'
+import { useMutation, useQuery } from '@tanstack/vue-query'
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-vue-next'
 import { computed, reactive, watch } from 'vue'
 
@@ -11,7 +11,7 @@ import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseSelect from '@/components/ui/BaseSelect.vue'
 import { useToast } from '@/composables/useToast'
 import { ACTIONS, OPS, VALUELESS } from '@/features/automations/constants'
-import { automationsApi } from '@/lib/crm'
+import { automationsApi, prospectingApi } from '@/lib/crm'
 import { errorMessage, TASK_KIND, TASK_PRIORITY, toOptions } from '@/lib/format'
 
 const props = defineProps({
@@ -58,6 +58,11 @@ const stageOptions = computed(() =>
   props.stages.map((s) => ({ value: s.id, label: `${s.pipelineName} › ${s.name}` })),
 )
 const userOptions = computed(() => props.users.map((u) => ({ value: u.id, label: u.name })))
+// Nichos da prospecção (ação "Prospectar no WhatsApp").
+const niches = useQuery({ queryKey: ['prospecting', 'niches'], queryFn: prospectingApi.niches })
+const nicheOptions = computed(() =>
+  (niches.data.value ?? []).map((n) => ({ value: n.id, label: n.name })),
+)
 
 function addCondition() {
   state.conditions.push({ field: fieldOptions.value[0]?.value ?? '', op: 'equals', value: '' })
@@ -244,6 +249,14 @@ const save = useMutation({
             type="url"
             placeholder="https://n8n.seudominio.com/webhook/..."
             hint="Recebe um POST JSON com o evento e os dados."
+            required
+          />
+          <BaseSelect
+            v-else-if="a.type === 'prospect_whatsapp'"
+            v-model="a.params.niche_id"
+            label="Nicho"
+            :options="nicheOptions"
+            hint="Use com o gatilho “Tag adicionada à empresa”. A empresa entra na fila do nicho."
             required
           />
         </div>

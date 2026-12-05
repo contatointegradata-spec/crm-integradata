@@ -93,6 +93,16 @@ TRIGGERS: dict[str, dict[str, Any]] = {
             ("days_left", "Dias até vencer"),
         ],
     },
+    "company.tagged": {
+        "label": "Tag adicionada à empresa",
+        "fields": [
+            ("tag.name", "Tag adicionada"),
+            ("company.segment", "Segmento"),
+            ("company.city", "Cidade"),
+            ("company.state", "UF"),
+            ("company.tags", "Tags da empresa"),
+        ],
+    },
 }
 
 
@@ -138,6 +148,12 @@ async def _validate_actions(db: AsyncSession, actions: list[dict[str, Any]]) -> 
                 await check_url(str(params.get("url") or ""))
             except UnsafeUrlError as exc:
                 raise AppError(422, "invalid_action", str(exc)) from exc
+        if kind == "prospect_whatsapp":
+            from app.modules.prospecting.models import Niche
+
+            niche_id = _uuid(params.get("niche_id"))
+            if niche_id is None or await db.get(Niche, niche_id) is None:
+                raise AppError(422, "invalid_action", "Escolha o nicho da prospecção.")
 
 
 async def create_automation(db: AsyncSession, data: AutomationIn) -> Automation:
@@ -457,6 +473,15 @@ async def _run_action(
         if res.status_code >= 400:
             raise AppError(502, "webhook_failed", f"Webhook respondeu {res.status_code}.")
         return f"webhook chamado ({res.status_code})"
+
+    if kind == "prospect_whatsapp":
+        from app.modules.prospecting.service import enqueue_company
+
+        company_id, niche_id = _uuid(get_path(data, "company.id")), _uuid(params.get("niche_id"))
+        if company_id is None or niche_id is None:
+            return "sem empresa: prospecção ignorada (use o gatilho de tag em empresa)"
+        _, note = await enqueue_company(db, company_id, niche_id)
+        return note
 
     return f"ação desconhecida: {kind}"
 

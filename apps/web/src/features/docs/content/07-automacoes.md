@@ -12,6 +12,7 @@
 | Oportunidade mudou de etapa | Inclui ganha e perdida                                               |
 | Tarefa atrasada             | Verificado uma vez por dia                                           |
 | Contrato a vencer           | Até 30 dias antes do fim da vigência (verificado todo dia)           |
+| Tag adicionada à empresa    | Tag nova numa empresa (tela, ação em massa, importação)              |
 
 ### Condições (se)
 
@@ -21,13 +22,14 @@ Sem condição, a automação roda sempre.
 
 ### Ações (faça)
 
-| Ação                | Exemplo                                                        |
-| ------------------- | -------------------------------------------------------------- |
-| Criar tarefa        | "Ligar para {{contact.name}}", com prazo e responsável         |
-| Adicionar tag       | Marcar todo lead do Lead Ads com "Campanha dezembro"           |
-| Mover etapa         | Lead do site direto para "Primeiro contato"                    |
-| Definir responsável | Distribuir leads                                               |
-| Chamar webhook      | POST JSON para um fluxo do n8n (ex.: o fluxo 08 de prospecção) |
+| Ação                   | Exemplo                                                                       |
+| ---------------------- | ----------------------------------------------------------------------------- |
+| Criar tarefa           | "Ligar para {{contact.name}}", com prazo e responsável                        |
+| Adicionar tag          | Marcar todo lead do Lead Ads com "Campanha dezembro"                          |
+| Mover etapa            | Lead do site direto para "Primeiro contato"                                   |
+| Definir responsável    | Distribuir leads                                                              |
+| Chamar webhook         | POST JSON para um fluxo do n8n (ex.: o fluxo 08 de prospecção)                |
+| Prospectar no WhatsApp | Põe a empresa na fila de um [nicho](#prospeccao) (criada sozinha com o nicho) |
 
 Os textos aceitam variáveis como `{{contact.name}}`, `{{title}}` e `{{stage.name}}`. As execuções
 rodam em segundos no worker e aparecem em **Últimas execuções**, com o motivo de erro quando houver.

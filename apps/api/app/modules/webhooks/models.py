@@ -18,6 +18,7 @@ WEBHOOK_EVENTS = (
     "sale.paid",  # venda aprovada (Kiwify/Shopify)
     "sale.refunded",
     "sale.abandoned",  # carrinho abandonado (Kiwify)
+    "prospect.due",  # hora de mandar a 1ª mensagem de prospecção (fluxo 09 do n8n)
 )
 DELIVERY_STATUSES = ("pending", "success", "failed")
 

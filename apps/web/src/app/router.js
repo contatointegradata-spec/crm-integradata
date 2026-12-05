@@ -21,6 +21,7 @@ const PAGES = {
   reports: () => import('@/pages/ReportsPage.vue'),
   assistant: () => import('@/pages/AssistantPage.vue'),
   sales: () => import('@/pages/SalesPage.vue'),
+  prospecting: () => import('@/pages/ProspectingPage.vue'),
   'marketing-dashboard': () => import('@/pages/marketing/MarketingDashboardPage.vue'),
   'marketing-campaigns': () => import('@/pages/marketing/CampaignsPage.vue'),
   'marketing-posts': () => import('@/pages/marketing/PostsPage.vue'),

@@ -66,13 +66,11 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   Conversions API em `capi.py` (fila `meta_capi_events`, chamada pelo `emit_event`), públicos em
   `audiences.py`. Clientes de tráfego: `marketing_accounts` (`accounts.py` com ContextVar pelo
   header `X-Marketing-Account`, `accounts_router.py`, `reports.py` com PDF/link). Guia: `docs/meta.md`
-- [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`) e busca de
-  leads por IA (`modules/leads`: Claude via SDK `anthropic` 2.x + Google Places, `docs/leads.md`)
+- [x] Fase 4: MCP em `/mcp` (`app/mcp/`, SDK `mcp` 2.x, API Key, ver `docs/mcp.md`)
 - [x] Leads no CRM (sem planilhas do n8n): funil `modules/conversations` (etapa Qualificado,
-  `/conversations/*`, `/imports/leads-sheet`), catálogo `modules/catalog`, cadências
-  `modules/followups` (evento `followup.due`), Google Agenda `modules/google` (OAuth pelo botão,
-  `/calendar/availability`, `/calendar/meetings` com Meet), captura aceita API Key.
-  n8n: 01 prospecção, 02 atendimento, 05 site, 07 follow-up, 08 prospecção pelo CRM (automação
+  `/conversations/*`, `/imports/leads-sheet`), catálogo `modules/catalog`, Google Agenda
+  `modules/google` (OAuth pelo botão, `/calendar/availability`, `/calendar/meetings` com Meet),
+  captura aceita API Key. n8n: 01 prospecção, 02 atendimento, 05 site, 08 prospecção pelo CRM (automação
   "Contato criado" + tag Prospectar), 99 migração. Guia: `docs/whatsapp-leads.md`
 - [x] Fase 5: endurecimento e deploy — headers no Caddy (XFO só no web, formulários embutíveis),
   cron de backup instalado pelo `remote-deploy.sh` (+ rclone opcional), página `/documentacao`
@@ -82,3 +80,6 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   escrita só após "Executar" (`approve`), histórico no navegador (ADR-059)
 - [x] Vendas (`modules/sales`, `/vendas`): webhooks assinados da Kiwify e da Shopify → contato,
   oportunidade ganha/perdida, `Purchase` na CAPI, eventos `sale.*` (ADR-060, docs `19-vendas.md`)
+- [x] Removidos (ADR-063): busca de leads (`modules/leads`, Google Places) e follow-up
+  (`modules/followups`, evento `followup.due`, fluxo 07). Prospecção é feita fora e entra por
+  Empresas › Importar (CSV; formato em `docs/importar-empresas.md`)

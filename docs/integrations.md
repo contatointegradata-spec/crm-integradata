@@ -10,7 +10,6 @@ Cada integração fica em `apps/api/app/integrations/<nome>/`, atrás de uma int
 | **API Keys** para n8n/scripts/MCP | **Pronto** | 3 |
 | **Google OAuth2** (tokens criptografados com Fernet) | Estrutura na 3, conexão real depois | 3+ |
 | Google Calendar / Gmail / Sheets | Adaptadores com `NotImplemented` + testes de contrato | 3+ |
-| **Google Places API (New)**: busca de leads | Em andamento | 4 |
 | **WhatsApp** via Evolution API (instância já existe na VPS) | Estrutura na 3, ativação depois | 3+ |
 | **Anthropic (Claude)** via interface `LLMProvider` | Em andamento | 4 |
 | Assinatura eletrônica (`SignatureProvider`: Autentique, ClickSign, D4Sign) | Futuro | — |
@@ -133,6 +132,6 @@ use Header Auth com `Authorization` = `Bearer crm_...` para chamar qualquer rota
 
 ## Variáveis de ambiente reservadas
 
-Já estão no `.env.example` (vazias por enquanto): `ANTHROPIC_API_KEY`, `GOOGLE_PLACES_API_KEY`,
+Já estão no `.env.example` (vazias por enquanto): `ANTHROPIC_API_KEY`,
 `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `EVOLUTION_API_URL`, `EVOLUTION_API_KEY`,
 `ENCRYPTION_KEY`.

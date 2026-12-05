@@ -29,7 +29,7 @@ conversa** limpa tudo. Conversas muito longas pedem para começar de novo.
 
 ### Configuração
 
-- Usa a `ANTHROPIC_API_KEY` do `.env` (a mesma da busca de leads).
+- Usa a `ANTHROPIC_API_KEY` do `.env`.
 - O modelo vem de `ASSISTANT_MODEL` (padrão `claude-opus-5-5`).
 - Sem a chave, a tela mostra um aviso e não chama a IA.
 - Custo: cada mensagem é cobrada pela Anthropic por tokens; perguntas que consultam muitos dados

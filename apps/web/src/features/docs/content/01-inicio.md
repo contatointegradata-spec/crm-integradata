@@ -15,7 +15,6 @@ O que dá para fazer, em resumo:
 | [Captura](/captura)                           | Leads do site, do n8n e dos formulários entram sozinhos                                 |
 | [Marketing](/marketing)                       | Anúncios e publicações da Meta (Facebook e Instagram) com o resultado real no CRM       |
 | [Automações](/automacoes)                     | "Quando acontecer X, faça Y"                                                            |
-| [Leads](/leads)                               | Busca de empresas com IA e follow-up automático pelo WhatsApp                           |
 | [Relatórios](/relatorios)                     | Conversão, origem dos leads, pipeline e receita                                         |
 | [Configurações](/configuracoes)               | Tags, campos, pipelines, serviços, modelos, API Keys, webhooks, integrações e auditoria |
 

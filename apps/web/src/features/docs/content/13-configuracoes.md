@@ -36,14 +36,13 @@ O CRM avisa outros sistemas (normalmente o n8n) quando algo acontece.
 3. Se o destino não responder, o CRM tenta de novo após 1 min, 5 min, 15 min, 1 h e 4 h. O
    histórico e o botão **Reenviar agora** ficam na mesma tela.
 
-| Evento                      | Quando                                 |
-| --------------------------- | -------------------------------------- |
-| `lead.captured`             | Envio de captura processado            |
-| `contact.created`           | Contato criado                         |
-| `opportunity.created`       | Oportunidade criada                    |
-| `opportunity.stage_changed` | Mudou de etapa (inclui ganha/perdida)  |
-| `lead.qualified`            | A IA do WhatsApp qualificou o lead     |
-| `followup.due`              | Hora de enviar um follow-up (fluxo 07) |
+| Evento                      | Quando                                |
+| --------------------------- | ------------------------------------- |
+| `lead.captured`             | Envio de captura processado           |
+| `contact.created`           | Contato criado                        |
+| `opportunity.created`       | Oportunidade criada                   |
+| `opportunity.stage_changed` | Mudou de etapa (inclui ganha/perdida) |
+| `lead.qualified`            | A IA do WhatsApp qualificou o lead    |
 
 ## Log de auditoria
 

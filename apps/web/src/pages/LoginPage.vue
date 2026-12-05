@@ -106,9 +106,7 @@ async function submit() {
           <span class="rounded-full border border-border bg-bg px-3 py-1">Pipeline</span>
           <span class="rounded-full border border-border bg-bg px-3 py-1">Contratos e MRR</span>
           <span class="rounded-full border border-border bg-bg px-3 py-1">Captura via n8n</span>
-          <span class="rounded-full border border-border bg-bg px-3 py-1"
-            >Busca de leads com IA</span
-          >
+          <span class="rounded-full border border-border bg-bg px-3 py-1">Assistente com IA</span>
         </div>
       </div>
     </aside>

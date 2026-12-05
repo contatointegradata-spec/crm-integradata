@@ -9,7 +9,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.modules.followups.models import FollowupRun
 from app.modules.google import client, service
 from app.modules.google.models import GoogleConnection
 from app.modules.tasks.models import Task
@@ -125,7 +124,7 @@ async def test_availability_skips_busy_and_notice(
     assert slots[0]["label"] == "qua, 02/12 às 12:00"
 
 
-async def test_meeting_creates_event_task_and_stops_followup(
+async def test_meeting_creates_event_and_task(
     logged_client: AsyncClient, db: AsyncSession, google: FakeGoogle
 ) -> None:
     no_conn = await logged_client.post(
@@ -165,8 +164,6 @@ async def test_meeting_creates_event_task_and_stops_followup(
     assert lead_now["stage"] == "Reunião agendada"
     task = (await db.execute(select(Task).where(Task.kind == "meeting"))).scalar_one()
     assert "meet.google.com" in (task.description or "")
-    run = (await db.execute(select(FollowupRun))).scalar_one()
-    assert run.status == "stopped"
 
     # O mesmo horário agora está ocupado.
     again = await logged_client.post(

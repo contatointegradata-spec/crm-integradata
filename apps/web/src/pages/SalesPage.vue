@@ -2,7 +2,7 @@
 /**
  * Vendas (ADR-060): pedidos que chegaram da Kiwify e da Shopify. Cada pedido pago já virou
  * contato (cliente) e oportunidade ganha; reembolsos vão para Perdido; carrinhos abandonados
- * viram leads com a tag "carrinho-abandonado" para o follow-up.
+ * viram leads com a tag "carrinho-abandonado".
  */
 import { useInfiniteQuery, useQuery } from '@tanstack/vue-query'
 import { ShoppingBag } from 'lucide-vue-next'

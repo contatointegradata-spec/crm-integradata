@@ -8,7 +8,7 @@ Pessoas com quem a Integradata fala: leads, prospects, clientes, ex-clientes e p
 - **Status**: Lead, Prospect, Cliente, Ex-cliente, Parceiro. Use os filtros no topo da lista.
 - **Responsável**, **empresa** (vincula ou cria pelo nome) e **tags**.
 - **LGPD**: base legal, consentimento (opt-in/opt-out) com data. Quem está em **opt-out** não
-  recebe follow-up nem prospecção automática.
+  recebe prospecção automática.
 - **Edição inline**: clique no campo, `Enter` salva, `Esc` cancela.
 
 ### Lista

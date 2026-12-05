@@ -1,31 +1,39 @@
-## Buscar leads com IA
+## Importar empresas (planilha)
 
-[Leads › Buscar leads](/leads). Escreva o que procura, do jeito que falaria:
-_"clínicas de estética em Patos de Minas que não têm site"_.
+A prospecção é feita fora do CRM (por exemplo, o buscador de CNPJ no Colab). Depois de tratar a
+planilha, importe em [Empresas](/empresas) › **Importar**. As empresas entram **sem tag** (a não
+ser que você preencha "Tags para todos" ou a coluna de tags) e **sem contato**, então nenhuma
+automação é disparada.
 
-Como funciona:
+1. No Excel ou Google Planilhas, salve como **CSV** (separador `;` ou `,`; UTF-8 ou o padrão do
+   Excel). Primeira linha com os nomes das colunas; até 5.000 linhas por vez.
+2. Clique em **Importar**, escolha o arquivo e confira o mapeamento: se as colunas tiverem os
+   nomes da tabela abaixo, o CRM reconhece sozinho.
+3. Em **Se já existir** (mesmo CNPJ): _pular_, _atualizar_ ou _criar mesmo assim_.
+4. **Simular** mostra os erros linha a linha sem gravar nada; depois clique em **Importar**.
 
-1. O **Claude** entende o pedido e monta os critérios (nicho, cidade, filtros).
-2. O **Google Places** devolve as empresas (até 60), com telefone, site, avaliações e endereço.
-3. O CRM enriquece: celular provável (WhatsApp), se tem **site próprio** (Instagram e Linktree não
-   contam), Instagram e se **já é seu contato**.
-4. A IA dá uma **nota de 0 a 100**, o motivo e uma **primeira mensagem sugerida**.
-5. Você marca os que quer e clica em **Importar**: vira contato + empresa + tarefa (e
-   oportunidade, se marcar), com a tag `origem:busca-ia`.
+| Coluna (nome reconhecido) | Campo               | Formato                                                                     |
+| ------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| `Nome fantasia`           | Nome                | **Obrigatório** (se vazio, usa a razão social)                              |
+| `Razão social`            | Razão social        | Texto                                                                       |
+| `CNPJ`                    | CNPJ                | Com ou sem pontuação; precisa ser válido. Chave para achar duplicadas       |
+| `E-mail`                  | E-mail              | `contato@empresa.com.br`                                                    |
+| `Telefone`                | Telefone            | `(34) 99999-0000`, `34999990000` ou `+5534999990000`. Celular com o 9       |
+| `Site`                    | Site                | `empresa.com.br` ou `https://...`                                           |
+| `Instagram`               | Instagram           | `@perfil` ou o link                                                         |
+| `Segmento`                | Segmento            | Texto livre (ex.: Clínica médica)                                           |
+| `Porte`                   | Porte               | `MEI`, `ME`, `EPP`, `Médio` ou `Grande` (vazio se não souber)               |
+| `Endereço`                | Endereço            | Rua, número, bairro                                                         |
+| `Cidade`                  | Cidade              | Texto                                                                       |
+| `UF`                      | UF                  | Sigla: `MG`                                                                 |
+| `CEP`                     | CEP                 | `38700-000` ou `38700000`                                                   |
+| `Origem`                  | Origem              | Ex.: `Prospecção CNPJ` (se vazio, usa a origem escolhida na tela)           |
+| `Tags`                    | Tags                | Separadas por vírgula. **Deixe vazio** para não disparar automações por tag |
+| `Observações`             | Observações         | Texto livre: CNAE, data de abertura, sinais, mensagem sugerida…             |
+| `cf_<chave>`              | Campo personalizado | Uma coluna por campo criado em Configurações › Campos personalizados        |
 
-Regras: só dados públicos de empresas pela API oficial; **nada é enviado automaticamente** (a
-mensagem é sugestão); importar de novo não duplica; base legal LGPD "legítimo interesse".
-
-### Configurar
-
-| O quê                  | Onde                                                                                                 |
-| ---------------------- | ---------------------------------------------------------------------------------------------------- |
-| Chave do Claude        | `ANTHROPIC_API_KEY` no `.env` do servidor (console.anthropic.com)                                    |
-| Chave do Google Places | `GOOGLE_PLACES_API_KEY` no `.env` (Google Cloud › Places API (New), chave restrita a essa API)       |
-| Orçamento mensal       | `LEADS_MONTHLY_BUDGET_USD` (padrão US$ 20). O gasto do mês aparece na tela; ao atingir, a busca para |
-
-> A Places API é paga (o Google dá um crédito mensal). Enquanto a chave não estiver configurada, a
-> tela avisa e a busca fica desligada; o resto do CRM funciona normalmente.
+> Linhas com erro (CNPJ, telefone, UF ou porte inválidos) são apontadas pelo número e as demais
+> entram normalmente. Corrija e importe só as que faltaram.
 
 ## Funil do WhatsApp
 
@@ -44,26 +52,3 @@ Cada mensagem recebida ou enviada fica na **timeline** do contato.
 
 **Configurações › Serviços**: nome, categoria, descrição, preço "a partir de", observação de preço, prazo e se está ativo. A IA do atendimento
 (fluxo 02) consulta esse catálogo para responder o que a Integradata oferece. Mantenha atualizado.
-
-## Follow-up e remarketing
-
-[Leads › Follow-up](/leads/follow-up) tem três abas:
-
-- **Fila**: próximos envios, com opção de cancelar.
-- **Histórico**: o que foi enviado, para quem e quando.
-- **Cadências**: as regras.
-
-Cada **cadência** tem:
-
-| Parte   | Opções                                                                                                                                                   |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gatilho | Lead qualificado no WhatsApp · oportunidade entrou numa etapa · remarketing (perdida há N dias, ou sem conversa há N dias, verificado todo dia às 08:40) |
-| Passos  | "Esperar X horas" + o **objetivo** da mensagem. A IA do n8n escreve o texto com base no objetivo e no histórico da conversa                              |
-| Horário | Horário comercial (padrão seg–sex, 8h–18h, Brasília)                                                                                                     |
-
-A cadência padrão "Lead qualificado (padrão)" manda 3 mensagens: 2 h, 48 h e 120 h depois da
-qualificação.
-
-O follow-up **para sozinho** quando o lead responde, chega em "Reunião agendada", a oportunidade é
-ganha ou perdida, ou o contato está em opt-out. Limite de envios por dia: `FOLLOWUP_DAILY_LIMIT`
-(padrão 40); o que passar fica para o dia seguinte.

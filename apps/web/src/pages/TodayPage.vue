@@ -102,7 +102,7 @@ const roadmap = [
   { label: 'Contatos, empresas, tarefas e timeline', done: true },
   { label: 'Pipeline, contratos em PDF e MRR', done: true },
   { label: 'Captura de leads e integração com n8n', phase: 3 },
-  { label: 'MCP e busca de leads com IA', phase: 4 },
+  { label: 'MCP e assistente com IA', phase: 4 },
 ]
 </script>
 

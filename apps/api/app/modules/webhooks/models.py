@@ -14,7 +14,6 @@ WEBHOOK_EVENTS = (
     "contact.created",
     "opportunity.created",
     "opportunity.stage_changed",
-    "followup.due",  # o CRM pede ao n8n que escreva e envie um follow-up (fluxo 07)
     "marketing.client_lead",  # lead do Lead Ads de um cliente de tráfego (repassar a ele)
     "sale.paid",  # venda aprovada (Kiwify/Shopify)
     "sale.refunded",

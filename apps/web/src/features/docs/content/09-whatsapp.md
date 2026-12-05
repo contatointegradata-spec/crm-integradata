@@ -11,7 +11,6 @@ manda e recebe as mensagens.
 | **02 Atendimento**         | Agente de IA que responde no WhatsApp: consulta serviços, qualifica, oferece horários e agenda reunião com Meet |
 | **05 Lead do site**        | Formulário do site → CRM (fonte `automacao-site-leads`) + confirmação no WhatsApp                               |
 | **06 Eventos do CRM**      | Recebe os eventos do CRM (webhooks de saída)                                                                    |
-| **07 Follow-up**           | Recebe `followup.due`, a IA escreve a mensagem e envia; confirma no CRM                                         |
 | **08 Prospecção pelo CRM** | Disparado pela automação "Contato criado + tag Prospectar"                                                      |
 | **99 Migração**            | Usado uma vez para trazer os leads da planilha antiga                                                           |
 
@@ -31,7 +30,6 @@ Em [Configurações › Webhooks de saída](/configuracoes?secao=webhooks):
 | Destino (URL do Webhook do n8n) | Eventos                                                                                                  |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Fluxo 06                        | `lead.captured`, `contact.created`, `opportunity.created`, `opportunity.stage_changed`, `lead.qualified` |
-| Fluxo 07                        | `followup.due`                                                                                           |
 
 Cada destino tem um **segredo**. Os fluxos conferem a assinatura `X-CRM-Signature` com ele. Se
 **regenerar o segredo**, cole o novo no nó "Calcular Assinatura" do fluxo correspondente.

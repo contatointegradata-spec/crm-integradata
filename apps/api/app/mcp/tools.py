@@ -17,7 +17,6 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from sqlalchemy import select
 
 from app.core.clock import today_local
 from app.core.config import get_settings
@@ -509,25 +508,20 @@ def register(server: MCPServer) -> None:
 
     @server.tool(annotations=WRITE)
     @errors_as_tool_errors
-    async def search_leads(prompt: str, qualify: bool = True, source: str = "auto") -> dict:
-        """Busca empresas para prospectar com IA, ex.: "clínicas de estética em Patos de Minas".
-        source: "cnpj" = base pública da Receita (grátis: CNPJ, razão social, telefone, e-mail,
-        porte, data de abertura); "places" = Google Maps (pago: site, avaliações); "auto" = Google
-        se configurado, senão CNPJ. Gasta créditos de IA. Devolve nota 0-100, motivo e primeira
-        mensagem sugerida. Não importa nada: use import_leads depois."""
+    async def search_leads(prompt: str, qualify: bool = True) -> dict:
+        """Busca empresas para prospectar com IA + Google Maps, ex.: "clínicas de estética em
+        Patos de Minas sem site". Gasta créditos (Google e IA). Devolve os resultados com nota
+        0-100, motivo e primeira mensagem sugerida. Não importa nada: use import_leads depois."""
         from app.modules.leads import service as leads_service
 
-        if source not in ("auto", "places", "cnpj"):
-            raise ToolError('source deve ser "auto", "places" ou "cnpj".')
         async with session(write=True) as (db, user):
-            found = await leads_service.search(db, prompt, user, qualify=qualify, source=source)
+            found = await leads_service.search(db, prompt, user, qualify=qualify)
             await _audit(db, user, "search_leads", "lead_search", found.id, prompt=prompt)
             await db.commit()
             results = await leads_service.results_of(db, found.id)
             return _jsonable(
                 {
                     "search_id": found.id,
-                    "source": found.source,
                     "criteria": found.criteria,
                     "found": found.found,
                     "cost_usd": found.cost_usd,
@@ -544,13 +538,6 @@ def register(server: MCPServer) -> None:
                             "reason": r.reason,
                             "first_message": r.first_message,
                             "already_contact": r.existing_contact_id is not None,
-                            # Base de CNPJ
-                            "cnpj": r.cnpj,
-                            "email": r.email,
-                            "activity": r.cnae_label,
-                            "opened_on": r.opened_on,
-                            "signals": r.signals,
-                            "already_company": r.existing_company_id is not None,
                         }
                         for r in results
                     ],
@@ -562,41 +549,23 @@ def register(server: MCPServer) -> None:
     async def import_leads(
         result_ids: list[str], create_opportunity: bool = False, confirm: bool = False
     ) -> dict:
-        """Importa resultados de search_leads. Do Google Maps: viram contatos (empresa + tag
-        origem:busca-ia + tarefa de primeiro contato). Da base de CNPJ: viram só Empresas, sem
-        tag (não disparam automação), para a pessoa analisar. Exige confirm=true: confirme a
-        lista com a pessoa antes. Nada é enviado aos leads."""
+        """Importa resultados de search_leads como contatos (empresa + tag origem:busca-ia +
+        tarefa de primeiro contato). Exige confirm=true: confirme a lista com a pessoa antes.
+        Nada é enviado aos leads."""
         if not confirm:
             raise ToolError("Confirme com a pessoa quais importar e chame com confirm=true.")
-        from app.modules.leads import cnpj as leads_cnpj
         from app.modules.leads import service as leads_service
-        from app.modules.leads.models import LeadResult
 
-        ids = [_uuid(r, "resultado") for r in result_ids]
         async with session(write=True) as (db, user):
-            rows = (await db.execute(select(LeadResult).where(LeadResult.id.in_(ids)))).scalars()
-            cnpj_ids = {r.id for r in rows if r.cnpj}
             imported, skipped, contacts = await leads_service.import_results(
                 db,
-                [i for i in ids if i not in cnpj_ids],
+                [_uuid(r, "resultado") for r in result_ids],
                 create_opportunity=create_opportunity,
                 user=user,
             )
-            created, existing, skipped_c, companies = await leads_cnpj.import_companies(
-                db, [i for i in ids if i in cnpj_ids], user=user
-            )
-            await _audit(db, user, "import_leads", "lead_search", None, imported=imported + created)
+            await _audit(db, user, "import_leads", "lead_search", None, imported=imported)
             await db.commit()
-            return _jsonable(
-                {
-                    "imported": imported,
-                    "skipped": skipped + skipped_c,
-                    "contact_ids": contacts,
-                    "companies_created": created,
-                    "companies_existing": existing,
-                    "company_ids": companies,
-                }
-            )
+            return _jsonable({"imported": imported, "skipped": skipped, "contact_ids": contacts})
 
     # ---------------- Resources ----------------
 

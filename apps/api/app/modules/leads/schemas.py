@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -31,34 +31,6 @@ class Criteria(BaseModel):
     pergunta: str | None = None
 
 
-class CnpjFilters(BaseModel):
-    com_telefone: bool = False
-    com_celular: bool = False  # "com WhatsApp"
-    com_email: bool = False
-    # Só empresas com algum contato que NÃO pareça do contador.
-    sem_contador: bool = False
-    # mei | me | epp | demais (vazio = todos)
-    portes: list[str] = Field(default_factory=list)
-    aberta_desde: str | None = None  # AAAA-MM-DD
-    aberta_ate: str | None = None
-    bairro: str | None = None
-    nome_contem: str | None = None
-    incluir_cnae_secundario: bool = False
-
-
-class CnpjCriteria(BaseModel):
-    """Interpretação do pedido para a base de CNPJ da Receita (ADR-063)."""
-
-    nicho: str
-    cidade: str | None = None
-    uf: str | None = None
-    # Códigos (7 dígitos) ou prefixos (4-5 dígitos) de CNAE da atividade principal.
-    cnaes: list[str] = Field(default_factory=list)
-    filtros: CnpjFilters = Field(default_factory=CnpjFilters)
-    limite: int = 300
-    pergunta: str | None = None
-
-
 class Qualification(BaseModel):
     place_id: str
     score: int
@@ -76,9 +48,6 @@ class QualificationList(BaseModel):
 class SearchIn(BaseModel):
     prompt: str = Field(min_length=5, max_length=500)
     qualify: bool = True
-    # "cnpj": base da Receita (grátis) · "places": Google Maps (pago) ·
-    # "auto": Google se a chave estiver configurada, senão CNPJ.
-    source: Literal["auto", "places", "cnpj"] = "auto"
 
 
 class ResultOut(BaseModel):
@@ -104,18 +73,6 @@ class ResultOut(BaseModel):
     status: str
     existing_contact_id: uuid.UUID | None
     contact_id: uuid.UUID | None
-    # Base de CNPJ (vazios nas buscas do Google)
-    cnpj: str | None = None
-    legal_name: str | None = None
-    email: str | None = None
-    phone2: str | None = None
-    cnae: str | None = None
-    cnae_label: str | None = None
-    size: str | None = None
-    opened_on: date | None = None
-    signals: list[str] | None = None
-    existing_company_id: uuid.UUID | None = None
-    company_id: uuid.UUID | None = None
 
 
 class SearchOut(BaseModel):
@@ -123,7 +80,6 @@ class SearchOut(BaseModel):
 
     id: uuid.UUID
     prompt: str
-    source: str = "places"
     criteria: dict
     status: str
     error: str | None
@@ -150,37 +106,12 @@ class ImportOut(BaseModel):
     contact_ids: list[uuid.UUID]
 
 
-class ImportCompaniesIn(BaseModel):
-    result_ids: list[uuid.UUID] = Field(min_length=1, max_length=1000)
-
-
-class ImportCompaniesOut(BaseModel):
-    imported: int  # empresas criadas
-    existing: int  # já estavam em Empresas (mesmo CNPJ): só vinculadas
-    skipped: int  # já importadas, descartadas ou não são da base de CNPJ
-    company_ids: list[uuid.UUID]
-
-
-class CnpjBaseStatus(BaseModel):
-    ready: bool
-    competencia: str | None = None
-    rows: int | None = None
-    built_at: str | None = None
-    # idle | running | ready | error (andamento da atualização no worker)
-    sync_status: str = "idle"
-    step: str | None = None
-    progress: int | None = None
-    error: str | None = None
-    auto_update: bool = True
-
-
 class StatusOut(BaseModel):
     ai_configured: bool
     places_configured: bool
     month_cost_usd: Decimal
     monthly_budget_usd: float
     model: str
-    cnpj: CnpjBaseStatus | None = None
 
 
 class ResultUpdate(BaseModel):

@@ -71,19 +71,6 @@ class Settings(BaseSettings):
     # Custo estimado por chamada de Text Search com os campos usados (confira na tabela do Google).
     leads_places_cost_usd: float = 0.035
 
-    # Busca de leads pela base pública de CNPJ da Receita (gratuita, sem chave; ADR-063).
-    # O worker baixa o espelho em Parquet do Hugging Face uma vez por mês e monta uma cópia
-    # local enxuta (~1,5 GB) nesta pasta; no Docker é o volume "cnpj" (API e worker).
-    cnpj_data_dir: str = "./data/cnpj"
-    cnpj_dataset: str = "cnpjaberto/cnpj-dados-receita-brasil-{competencia}"
-    cnpj_hub_url: str = "https://huggingface.co"
-    # Limites do DuckDB na montagem/consulta (a montagem usa disco temporário além disso).
-    cnpj_memory_limit: str = "1GB"
-    cnpj_threads: int = 2
-    # Depois do primeiro download (feito pelo botão), o worker confere todo dia se saiu
-    # competência nova e atualiza sozinho.
-    cnpj_auto_update: bool = True
-
     # Google Agenda (OAuth2). Redirect URI autorizada no Google Cloud:
     #   {PUBLIC_URL}/api/v1/google/oauth/callback
     google_oauth_client_id: str = ""

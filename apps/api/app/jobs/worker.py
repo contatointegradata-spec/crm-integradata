@@ -17,8 +17,6 @@ Jobs:
 
 - `followups_due` (todo minuto): follow-ups vencidos viram o evento `followup.due` (n8n envia).
 - `followups_remarketing` (todo dia às 08:40): inicia as cadências de remarketing.
-- `sync_cnpj` (pelo botão em Buscar leads) e `sync_cnpj_auto` (todo dia às 03:20, só se a base
-  já foi baixada uma vez): baixa a base pública de CNPJ da Receita quando sai competência nova.
 """
 
 import logging
@@ -26,7 +24,6 @@ from typing import Any, ClassVar
 
 from arq import cron
 from arq.connections import RedisSettings
-from arq.worker import func
 
 import app.models  # noqa: F401  (registra todas as tabelas: as FKs entre módulos precisam)
 from app.core.config import get_settings
@@ -169,38 +166,8 @@ async def followups_remarketing(ctx: dict[str, Any]) -> dict[str, int]:
     return result
 
 
-CNPJ_TIMEOUT_S = 5 * 3600  # download (~4,5 GB) + montagem; o padrão do ARQ é 5 minutos
-
-
-async def sync_cnpj(ctx: dict[str, Any], force: bool = False) -> dict[str, Any]:
-    """Baixa a competência mais recente da base de CNPJ e monta a cópia local (ADR-063)."""
-    from app.modules.leads import cnpj_base
-
-    result = await cnpj_base.sync(force=force)
-    logger.info("base de CNPJ", extra=result)
-    return result
-
-
-async def sync_cnpj_auto(ctx: dict[str, Any]) -> dict[str, Any] | None:
-    """Todo dia: atualiza sozinho quando sai competência nova. Nunca faz o PRIMEIRO download
-    (são ~4,5 GB; quem decide é o botão em Buscar leads)."""
-    from app.modules.leads import cnpj_base
-
-    if not get_settings().cnpj_auto_update or cnpj_base.current() is None:
-        return None
-    if cnpj_base.read_state().get("status") == "running":
-        return None
-    try:
-        return await cnpj_base.sync()
-    except Exception:  # o erro já fica no estado (aparece na tela); tenta de novo amanhã
-        return None
-
-
 async def startup(ctx: dict[str, Any]) -> None:
     setup_logging(get_settings().log_level)
-    from app.modules.leads import cnpj_base
-
-    cnpj_base.mark_interrupted()  # uma sincronização "rodando" morreu com o worker anterior
     logger.info("worker iniciado")
 
 
@@ -215,7 +182,6 @@ class WorkerSettings:
         send_capi,
         followups_due,
         followups_remarketing,
-        func(sync_cnpj, timeout=CNPJ_TIMEOUT_S),
     ]
     # cron do ARQ é em UTC: 10:05 UTC = 07:05 em Brasília.
     cron_jobs: ClassVar[list[Any]] = [
@@ -227,7 +193,6 @@ class WorkerSettings:
         cron(sync_meta, minute=23),  # toda hora (minuto "quebrado" para não coincidir com outros)
         cron(followups_due, second=15),  # todo minuto (o deliver_webhooks entrega no seguinte)
         cron(followups_remarketing, hour=11, minute=40),  # 08:40 em Brasília
-        cron(sync_cnpj_auto, hour=6, minute=20, timeout=CNPJ_TIMEOUT_S),  # 03:20 em Brasília
     ]
     on_startup = startup
     redis_settings = RedisSettings.from_dsn(get_settings().redis_url or "redis://localhost:6379/0")

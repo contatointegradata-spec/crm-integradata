@@ -1,7 +1,7 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, model_validator
 
@@ -351,6 +351,7 @@ class PostOut(BaseModel):
     metrics_at: datetime | None
     created_at: datetime
     media: list[MediaOut] = []
+    studio: dict[str, Any] | None = None  # posts do Estúdio: pilar, formato e textos das artes
 
 
 # --- Pixel e Conversions API ------------------------------------------------------------------
@@ -485,3 +486,59 @@ class ClientLeadOut(BaseModel):
     message: str | None = None
     utm_campaign: str | None = None
     utm_source: str | None = None
+
+
+# --- Estúdio de conteúdo ---------------------------------------------------------------------
+
+HexColor = Annotated[str, Field(pattern=r"^#[0-9a-fA-F]{6}$")]
+TimeHHMM = Annotated[str, Field(pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")]
+PostChannel = Literal["facebook", "instagram"]
+
+
+class ContentProfileIn(BaseModel):
+    brand_name: str = Field(default="", max_length=120)
+    handle: str = Field(default="", max_length=60)
+    about: str = Field(default="", max_length=3000)
+    audience: str = Field(default="", max_length=2000)
+    offer: str = Field(default="", max_length=2000)
+    pillars: list[Annotated[str, Field(min_length=1, max_length=120)]] = Field(
+        default_factory=list, max_length=12
+    )
+    tone: str = Field(default="", max_length=300)
+    cta: str = Field(default="", max_length=300)
+    instructions: str = Field(default="", max_length=3000)
+    color_bg: HexColor = "#FFFFFF"
+    color_fg: HexColor = "#111827"
+    color_accent: HexColor = "#2563EB"
+    channels: list[PostChannel] = Field(default_factory=lambda: ["facebook", "instagram"])  # type: ignore[arg-type]
+    post_times: list[TimeHHMM] = Field(default_factory=lambda: ["09:00", "18:30"], max_length=8)
+
+
+class ContentProfileOut(ContentProfileIn):
+    saved: bool = False
+    ai_configured: bool = False
+
+
+class StudioSlide(BaseModel):
+    title: str = Field(default="", max_length=200)
+    body: str = Field(default="", max_length=600)
+
+
+class StudioGenerateIn(BaseModel):
+    count: int = Field(default=6, ge=1, le=12)
+    format: Literal["mix", "card", "carousel"] = "mix"
+    pillar: str | None = Field(default=None, max_length=120)
+    theme: str | None = Field(default=None, max_length=500)
+
+
+class StudioPostUpdate(BaseModel):
+    caption: str = Field(default="", max_length=5000)
+    slides: list[StudioSlide] = Field(min_length=1, max_length=8)
+    channels: list[PostChannel] = Field(default_factory=list)
+
+
+class StudioScheduleIn(BaseModel):
+    post_ids: list[uuid.UUID] = Field(min_length=1, max_length=200)
+    start_date: date | None = None
+    times: list[TimeHHMM] = Field(default_factory=list, max_length=8)
+    weekdays: list[int] = Field(default_factory=list, max_length=7)  # 0 = segunda

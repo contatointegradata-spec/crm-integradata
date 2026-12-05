@@ -646,3 +646,21 @@ não envia 300 mensagens); a tela mostra o que saiu, o que foi pulado e por quê
 `company.tagged` e tira `prospect.due` dos destinos de webhook. O fluxo 08 continua para quem usa
 "Contato criado" + tag Prospectar.
 
+## ADR-065 — Estúdio de conteúdo: posts em lote com IA e artes desenhadas no CRM
+
+**Contexto:** o dono quer movimentar muito os perfis da Integradata e dos clientes (ex.: Kelven),
+sem depender de designer nem de outra ferramenta para cada post.
+**Decisão:** módulo dentro de `marketing` (`studio.py`, `studio_router.py`, `cards.py`).
+O perfil de marca (`marketing_content_profiles`, um por conta de marketing) guarda o briefing,
+os pilares, as cores, os canais e os horários. "Gerar" chama o Claude (mesma chave e modelo do
+Assistente) com uma ferramenta de saída estruturada e salva cada post como **rascunho** em
+`social_posts`, com os textos das artes na coluna nova `studio`. As artes são desenhadas pelo
+**Pillow** (1080×1350, fonte Inter empacotada em `marketing/fonts`, OFL), sem serviço externo
+de imagem. Editar o texto redesenha a arte e apaga a antiga. "Agendar" distribui os rascunhos
+escolhidos nos horários livres (fuso do negócio, gravado em UTC) e o worker `publish_posts`
+publica como qualquer publicação agendada.
+**Alternativas:** gerar imagens com IA (custo, texto ilegível nas imagens, risco de marca) e Canva
+(depende de conta e aprovação manual). Ficam para depois, se precisar de fotos.
+**Observações:** a IA é instruída a não inventar números, depoimentos nem resultados. Até 12
+posts por leva (resposta cabe numa chamada). A migração 0017 é reversível (tira a tabela e a
+coluna).

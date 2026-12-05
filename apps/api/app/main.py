@@ -40,6 +40,7 @@ from app.modules.health.router import router as health_router
 from app.modules.imports.router import router as imports_router
 from app.modules.marketing.router import media_router
 from app.modules.marketing.router import router as marketing_router
+from app.modules.marketing.studio_router import router as studio_router
 from app.modules.opportunities.router import router as opportunities_router
 from app.modules.pipelines.router import router as pipelines_router
 from app.modules.prospecting.router import router as prospecting_router
@@ -169,6 +170,7 @@ def create_app() -> FastAPI:
         audit_router,
         forms_router,
         automations_router,
+        studio_router,  # antes do marketing_router: /marketing/studio/* é mais específico
         marketing_router,
         media_router,
         catalog_router,

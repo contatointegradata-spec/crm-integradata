@@ -2,6 +2,7 @@ import {
   BookOpen,
   Bot,
   Briefcase,
+  Sparkles,
   Crosshair,
   Building2,
   CalendarDays,
@@ -139,6 +140,14 @@ export const NAV_ITEMS = [
         icon: CalendarDays,
         phase: 3,
         description: 'Publicar e agendar no Facebook e no Instagram, com as métricas de cada post.',
+      },
+      {
+        name: 'marketing-studio',
+        path: '/marketing/estudio',
+        label: 'Estúdio de conteúdo',
+        icon: Sparkles,
+        phase: 5,
+        description: 'A IA escreve posts em lote, o CRM desenha as artes e agenda tudo.',
       },
       {
         name: 'marketing-audiences',

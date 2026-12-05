@@ -243,6 +243,36 @@ class SocialPost(UUIDPkMixin, TimestampMixin, Base):
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
+    # Posts do Estúdio de conteúdo: {"pillar", "format", "slides": [{"title", "body"}]}.
+    # Guardar os textos das artes permite editar e gerar a imagem de novo.
+    studio: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+
+
+class ContentProfile(UUIDPkMixin, TimestampMixin, Base):
+    """Perfil de marca do Estúdio de conteúdo (um por conta de marketing).
+
+    É o "briefing" que a IA usa para escrever os posts e as cores das artes geradas.
+    """
+
+    __tablename__ = "marketing_content_profiles"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("marketing_accounts.id", ondelete="CASCADE"), unique=True
+    )
+    brand_name: Mapped[str] = mapped_column(String(120), default="")
+    handle: Mapped[str] = mapped_column(String(60), default="")  # @perfil no rodapé da arte
+    about: Mapped[str] = mapped_column(Text, default="")  # quem é / o que faz
+    audience: Mapped[str] = mapped_column(Text, default="")  # para quem fala
+    offer: Mapped[str] = mapped_column(Text, default="")  # o que vende (oferta de entrada)
+    pillars: Mapped[list[str]] = mapped_column(JSONType, default=list)  # temas fixos
+    tone: Mapped[str] = mapped_column(String(300), default="")
+    cta: Mapped[str] = mapped_column(String(300), default="")  # chamada no fim da legenda
+    instructions: Mapped[str] = mapped_column(Text, default="")  # regras extras para a IA
+    color_bg: Mapped[str] = mapped_column(String(7), default="#FFFFFF")
+    color_fg: Mapped[str] = mapped_column(String(7), default="#111827")
+    color_accent: Mapped[str] = mapped_column(String(7), default="#2563EB")
+    channels: Mapped[list[str]] = mapped_column(JSONType, default=list)
+    post_times: Mapped[list[str]] = mapped_column(JSONType, default=list)  # ["09:00", "18:30"]
 
 
 AUDIENCE_KINDS = ("page", "instagram", "website", "video", "customer_list", "lookalike", "other")

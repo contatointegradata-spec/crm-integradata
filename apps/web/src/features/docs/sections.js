@@ -45,6 +45,7 @@ export const DOC_SECTIONS = [
     icon: Megaphone,
     source: md('11-meta'),
   },
+  { id: 'estudio', title: 'Estúdio de conteúdo', icon: Sparkles, source: md('21-estudio') },
   {
     id: 'como-criar-campanhas',
     title: 'Como criar campanhas',

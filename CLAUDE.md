@@ -82,3 +82,6 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   escrita só após "Executar" (`approve`), histórico no navegador (ADR-059)
 - [x] Vendas (`modules/sales`, `/vendas`): webhooks assinados da Kiwify e da Shopify → contato,
   oportunidade ganha/perdida, `Purchase` na CAPI, eventos `sale.*` (ADR-060, docs `19-vendas.md`)
+- [x] Busca de leads na base de CNPJ (ADR-063): `leads/cnpj_base.py` (worker `sync_cnpj` baixa do
+  Hugging Face e monta cópia local em Parquet/DuckDB no volume `cnpj`), `leads/cnpj.py` (IA →
+  CNAEs → consulta → sinais), `POST /leads/import-companies` cria só Empresas, sem tag/contato

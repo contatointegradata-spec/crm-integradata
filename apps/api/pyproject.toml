@@ -23,6 +23,7 @@ dependencies = [
   "pillow>=10.4",  # imagens das publicações/anúncios: valida, converte para JPEG e reduz
   "mcp>=2.3,<3",
   "anthropic>=2.16,<3",  # busca de leads por IA (SDK oficial do Claude)  # servidor MCP em /mcp (SDK oficial; a v2 renomeou FastMCP para MCPServer)
+  "duckdb>=2.0,<3",  # base pública de CNPJ (Receita) em Parquet local, para a busca de leads
 ]
 
 [project.optional-dependencies]
@@ -58,6 +59,9 @@ ignore = [
 "**/tests/**" = ["S101", "S105", "S106"]
 "app/cli.py" = ["S105"]
 "app/conftest.py" = ["S101", "S105", "E402"]
+# DuckDB sobre arquivos locais: só caminhos montados pelo código entram no SQL; todo valor
+# vindo do usuário/da IA vai como parâmetro (?).
+"app/modules/leads/cnpj_base.py" = ["S608"]
 
 # ----------------------------------------------------------------------------
 [tool.mypy]

@@ -274,6 +274,9 @@ export const leadsApi = {
   search_: (id) => api(`/leads/searches/${id}`),
   updateResult: (id, status) => api(`/leads/results/${id}`, { method: 'PATCH', body: { status } }),
   import: (body) => api('/leads/import', { method: 'POST', body }),
+  // Base de CNPJ: cadastra em Empresas (sem tag, sem contato) e baixa/atualiza a base no worker.
+  importCompanies: (body) => api('/leads/import-companies', { method: 'POST', body }),
+  syncCnpj: () => api('/leads/cnpj/sync', { method: 'POST' }),
 }
 
 // Gestão de leads no CRM (substitui as planilhas do n8n)

@@ -24,11 +24,12 @@ open('/tmp/requirements.txt', 'w').write('\n'.join(d['dependencies'] + d['option
 
 # 2) Código da aplicação.
 COPY . .
-# /data/media: imagens enviadas pelo CRM (publicações e anúncios); volume no docker-compose.
+# /data/media: imagens enviadas pelo CRM (publicações e anúncios); /data/cnpj: base de CNPJ
+# da busca de leads. Os dois são volumes no docker-compose.
 RUN chmod +x docker-entrypoint.sh \
  && useradd --create-home --uid 1000 app \
- && mkdir -p /data/media \
- && chown -R app:app /app /data/media
+ && mkdir -p /data/media /data/cnpj \
+ && chown -R app:app /app /data/media /data/cnpj
 USER app
 
 EXPOSE 8000

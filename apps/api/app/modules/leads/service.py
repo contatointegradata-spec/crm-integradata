@@ -138,7 +138,7 @@ async def month_cost(db: AsyncSession) -> Decimal:
     return Decimal(str(total or 0))
 
 
-async def _check_budget(db: AsyncSession) -> None:
+async def check_budget(db: AsyncSession) -> None:
     budget = get_settings().leads_monthly_budget_usd
     if budget and await month_cost(db) >= Decimal(str(budget)):
         raise AppError(
@@ -150,6 +150,13 @@ async def _check_budget(db: AsyncSession) -> None:
 
 
 # --- Busca ---------------------------------------------------------------------------------
+
+
+def resolve_source(source: str) -> str:
+    """ "auto": Google Maps se a chave estiver configurada; senão a base de CNPJ (grátis)."""
+    if source == "auto":
+        return "places" if get_settings().google_places_api_key else "cnpj"
+    return source
 
 
 async def _places_cached(
@@ -178,10 +185,15 @@ async def search(
     user: User,
     *,
     qualify: bool = True,
+    source: str = "places",
     ai_http: httpx2.AsyncClient | None = None,
     places_transport: httpx.AsyncBaseTransport | None = None,
 ) -> LeadSearch:
-    await _check_budget(db)
+    if resolve_source(source) == "cnpj":
+        from app.modules.leads import cnpj
+
+        return await cnpj.search(db, prompt, user, qualify=qualify, ai_http=ai_http)
+    await check_budget(db)
     settings = get_settings()
     criteria, tokens = await ai.interpret(prompt, http_client=ai_http)
     if criteria.pergunta:
@@ -266,7 +278,11 @@ async def results_of(db: AsyncSession, search_id: uuid.UUID) -> list[LeadResult]
     stmt = (
         select(LeadResult)
         .where(LeadResult.search_id == search_id)
-        .order_by(LeadResult.score.desc().nulls_last(), LeadResult.name)
+        .order_by(
+            LeadResult.score.desc().nulls_last(),
+            LeadResult.rank.desc().nulls_last(),  # só nas buscas por CNPJ
+            LeadResult.name,
+        )
     )
     return list((await db.execute(stmt)).scalars())
 
@@ -305,7 +321,9 @@ async def import_results(
     imported, skipped, contacts = 0, 0, []
     for rid in result_ids:
         r = await db.get(LeadResult, rid)
-        if r is None or r.status == "imported" or not r.phone:
+        # Resultado da base de CNPJ vai para Empresas (cnpj.import_companies), nunca para a
+        # captura: a captura põe tag e dispara automações, e esses leads são analisados antes.
+        if r is None or r.status == "imported" or not r.phone or r.cnpj:
             skipped += 1
             continue
         search_row = await db.get(LeadSearch, r.search_id)

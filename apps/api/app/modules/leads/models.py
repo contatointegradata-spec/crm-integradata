@@ -1,11 +1,22 @@
 """Busca de leads por IA: pedidos, resultados e cache do Google Places."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, Numeric, String, Text, Uuid
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, JSONType, TimestampMixin, UUIDPkMixin
@@ -19,6 +30,8 @@ class LeadSearch(UUIDPkMixin, TimestampMixin, Base):
     __tablename__ = "lead_searches"
 
     prompt: Mapped[str] = mapped_column(Text)
+    # De onde vieram as empresas: "places" (Google Maps, pago) ou "cnpj" (Receita, gratuita).
+    source: Mapped[str] = mapped_column(String(10), default="places", server_default="places")
     # O que a IA extraiu (nicho, cidade, filtros...) — ver schemas.Criteria
     criteria: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     status: Mapped[str] = mapped_column(String(20), default="done")  # done | error
@@ -64,6 +77,27 @@ class LeadResult(UUIDPkMixin, TimestampMixin, Base):
     )
     contact_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("contacts.id", ondelete="SET NULL")
+    )
+
+    # --- Só nas buscas pela base de CNPJ (ADR-063); place_id fica "cnpj:<14 dígitos>" ---
+    cnpj: Mapped[str | None] = mapped_column(String(14), index=True)
+    legal_name: Mapped[str | None] = mapped_column(String(300))  # razão social
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone2: Mapped[str | None] = mapped_column(String(20))
+    cnae: Mapped[str | None] = mapped_column(String(7))
+    cnae_label: Mapped[str | None] = mapped_column(String(300))
+    size: Mapped[str | None] = mapped_column(String(10))  # mei | me | epp | demais
+    opened_on: Mapped[date | None] = mapped_column(Date)  # início da atividade
+    # Ordem pelos sinais de contato (celular, e-mail direto, empresa nova...); maior = melhor.
+    rank: Mapped[int | None] = mapped_column(Integer)
+    # Alertas/sinais em códigos (ver cnpj.SIGNALS), ex.: ["celular", "email_contador"].
+    signals: Mapped[list[str] | None] = mapped_column(JSONType, default=list)
+    # Já existe em Empresas (pelo CNPJ)? / empresa criada (ou vinculada) na importação.
+    existing_company_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="SET NULL")
+    )
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("companies.id", ondelete="SET NULL")
     )
 
 

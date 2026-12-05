@@ -607,3 +607,22 @@ botão padrão, e devolve `warnings` que a tela mostra.
 em objetivos antigos; para ODAX + WhatsApp não há garantia. Tentar e cair para o anúncio padrão
 entrega o melhor resultado possível sem bloquear a criação. Reels ficam de fora até confirmar o
 nome do posicionamento.
+
+## ADR-063 — Busca de leads na base de CNPJ da Receita, com cópia local
+
+**Decisão:** a busca de leads ganha uma segunda fonte, gratuita: a base aberta de CNPJ da
+Receita, pelo espelho mensal em Parquet do Hugging Face. O worker (`sync_cnpj`) baixa a
+competência por HTTP (respeita o proxy) e monta com DuckDB uma cópia local enxuta (só ativas,
+com razão social/porte/MEI, ordenada por UF/cidade/CNAE, em lotes por UF para não estourar
+memória/disco) no volume `cnpj`; a API só lê essa cópia. A IA escolhe prefixos de CNAE a partir
+da lista oficial (enviada com cache de prompt) e o código descarta os que não existem. Resultados
+aceitos viram **empresas** (`POST /leads/import-companies`), sem tag e sem contato.
+**Por quê:** a Places API é paga; a base da Receita cobre todas as empresas formais e traz CNAE,
+porte e abertura. Consultar os Parquet remotos leva ~10 minutos por busca (não são ordenados por
+cidade); a cópia local responde em menos de 1 s e custa ~15 minutos por mês de worker. Criar só
+a empresa (sem tag/captura) evita disparar automações e cadências: o dono quer analisar antes de
+abordar. Os sinais de "contador" existem porque grande parte dos contatos da Receita é do
+escritório de contabilidade.
+**Alternativas:** consultar o Parquet remoto a cada busca (lento demais); importar no Postgres
+(~28 milhões de linhas, pesaria no banco e no backup); API paga de CNPJ (custo por consulta).
+

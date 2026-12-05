@@ -1,5 +1,5 @@
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -36,3 +36,5 @@ class LeadSummary(BaseModel):
     interest: str | None
     opt_out: bool
     url: str
+    # {name, tag, pains, offer, tone, instructions, company, test_mode} ou null
+    niche: dict[str, Any] | None = None

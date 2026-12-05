@@ -28,6 +28,7 @@ const EVENTS = {
   'sale.paid': 'Venda aprovada (Kiwify/Shopify)',
   'sale.refunded': 'Venda reembolsada',
   'sale.abandoned': 'Carrinho abandonado (Kiwify)',
+  'prospect.due': 'Prospecção: hora da 1ª mensagem (fluxo 09)',
 }
 const DELIVERY = {
   success: { label: 'Entregue', tone: 'success' },

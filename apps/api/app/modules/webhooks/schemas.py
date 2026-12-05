@@ -16,6 +16,7 @@ WebhookEvent = Literal[
     "sale.paid",  # venda aprovada (Kiwify/Shopify)
     "sale.refunded",
     "sale.abandoned",  # carrinho abandonado (Kiwify)
+    "prospect.due",  # 1ª mensagem de prospecção por nicho
 ]
 
 

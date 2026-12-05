@@ -16,7 +16,7 @@ from app.modules.companies.models import Company
 from app.modules.companies.schemas import CompanyIn, CompanyUpdate
 from app.modules.contacts.models import Contact
 from app.modules.custom_fields.service import validate_values
-from app.modules.tags.models import company_tags
+from app.modules.tags.models import Tag, company_tags
 from app.modules.tags.service import resolve_tags
 
 SORT_COLUMNS = {
@@ -131,6 +131,31 @@ async def _ensure_owner(db: AsyncSession, owner_id: uuid.UUID | None) -> None:
         raise AppError(422, "invalid_owner", "Responsável não encontrado.")
 
 
+async def emit_tagged(db: AsyncSession, company: Company, tags: list[Tag]) -> None:
+    """Evento `company.tagged` para cada tag NOVA da empresa.
+
+    É o gatilho da prospecção por nicho: marcar empresas com a tag do nicho põe cada uma na
+    fila de envio (a automação "Prospecção · <tag>" faz isso).
+    """
+    if not tags:
+        return
+    from app.modules.webhooks.service import emit_event  # import tardio: evita ciclo
+
+    company_data = {
+        "id": company.id,
+        "name": company.name,
+        "phone": company.phone,
+        "segment": company.segment,
+        "city": company.city,
+        "state": company.state,
+        "tags": [t.name for t in company.tags],
+    }
+    for tag in tags:
+        await emit_event(
+            db, "company.tagged", {"company": company_data, "tag": {"id": tag.id, "name": tag.name}}
+        )
+
+
 async def create_company(db: AsyncSession, data: CompanyIn, actor: User | None) -> Company:
     await _ensure_unique_cnpj(db, data.cnpj, None)
     await _ensure_owner(db, data.owner_id)
@@ -144,6 +169,7 @@ async def create_company(db: AsyncSession, data: CompanyIn, actor: User | None) 
     db.add(company)
     await db.flush()
     await log_system_event(db, "Empresa cadastrada", company_id=company.id, actor=actor)
+    await emit_tagged(db, company, list(company.tags))
     return company
 
 
@@ -163,14 +189,18 @@ async def update_company(
             db, "company", data.custom_fields, current=company.custom_fields
         )
         changes.update(apply_changes(company, {"custom_fields": new_cf}))
+    added: list[Tag] = []
     if data.tag_ids is not None:
         before = sorted(t.name for t in company.tags)
+        before_ids = {t.id for t in company.tags}
         company.tags = await resolve_tags(db, ids=data.tag_ids)
+        added = [t for t in company.tags if t.id not in before_ids]
         after = sorted(t.name for t in company.tags)
         if before != after:
             changes["tags"] = {"de": before, "para": after}
     company.search_text = build_search_text(company)
     await db.flush()
+    await emit_tagged(db, company, added)
     return changes
 
 

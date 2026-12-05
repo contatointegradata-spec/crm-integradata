@@ -13,9 +13,12 @@ Trigger = Literal[
     "opportunity.stage_changed",
     "task.overdue",
     "contract.expiring",
+    "company.tagged",
 ]
 Op = Literal["equals", "not_equals", "contains", "not_contains", "is_empty", "not_empty"]
-ActionType = Literal["create_task", "add_tag", "move_stage", "assign_owner", "call_webhook"]
+ActionType = Literal[
+    "create_task", "add_tag", "move_stage", "assign_owner", "call_webhook", "prospect_whatsapp"
+]
 
 
 class Condition(BaseModel):

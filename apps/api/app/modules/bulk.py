@@ -40,6 +40,7 @@ async def run_bulk(
         raise AppError(422, "invalid_status", "Status inválido.")
 
     now = datetime.now(UTC)
+    tagged: list[tuple[Any, list[Any]]] = []  # (empresa, tags novas) para o company.tagged
     for obj in objs:
         if data.action == "delete":
             obj.deleted_at = now
@@ -47,7 +48,10 @@ async def run_bulk(
             obj.deleted_at = None
         elif data.action == "add_tags":
             current = {t.id for t in obj.tags}
-            obj.tags = obj.tags + [t for t in tags if t.id not in current]
+            new = [t for t in tags if t.id not in current]
+            obj.tags = obj.tags + new
+            if new:
+                tagged.append((obj, new))
         elif data.action == "remove_tags":
             remove = {t.id for t in tags}
             obj.tags = [t for t in obj.tags if t.id not in remove]
@@ -71,4 +75,9 @@ async def run_bulk(
         },
     )
     await db.flush()
+    if entity == "company":
+        from app.modules.companies.service import emit_tagged  # import tardio: evita ciclo
+
+        for company, new_tags in tagged:
+            await emit_tagged(db, company, new_tags)
     return len(objs)

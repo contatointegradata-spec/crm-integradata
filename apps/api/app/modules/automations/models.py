@@ -15,9 +15,17 @@ AUTOMATION_TRIGGERS = (
     "opportunity.stage_changed",
     "task.overdue",
     "contract.expiring",
+    "company.tagged",  # tag adicionada a uma empresa (prospecção por nicho)
 )
 SCHEDULED_TRIGGERS = ("task.overdue", "contract.expiring")
-ACTION_TYPES = ("create_task", "add_tag", "move_stage", "assign_owner", "call_webhook")
+ACTION_TYPES = (
+    "create_task",
+    "add_tag",
+    "move_stage",
+    "assign_owner",
+    "call_webhook",
+    "prospect_whatsapp",  # põe a empresa na fila de um nicho (modules/prospecting)
+)
 CONDITION_OPS = ("equals", "not_equals", "contains", "not_contains", "is_empty", "not_empty")
 RUN_STATUSES = ("pending", "success", "skipped", "error")
 

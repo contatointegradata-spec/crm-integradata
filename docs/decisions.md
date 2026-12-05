@@ -624,3 +624,25 @@ não encontra as tabelas (o rollback de código precisa do `alembic downgrade 00
 **Mantidos:** funil do WhatsApp (`modules/conversations`), catálogo, Google Agenda, captura e o
 tipo de tarefa "follow-up". Mensagens antigas com `kind="followup"` continuam válidas.
 
+## ADR-064 — Prospecção por nicho: tag na empresa, fila ritmada e IA no n8n
+
+**Decisão:** novo módulo `prospecting`. Um **nicho** é uma tag + roteiro (dores, oferta, tom,
+instruções). Criar o nicho cria a automação "Prospecção · <tag>" (gatilho novo
+`company.tagged`, ação nova `prospect_whatsapp`). A tag numa empresa (tela, ação em massa ou
+importação) põe a empresa numa **fila** (`prospect_items`); o job `prospect_dispatch` libera uma
+por vez, com janela de horário, limite diário e intervalo sorteado, emitindo o webhook
+`prospect.due`. O fluxo 09 do n8n confere o WhatsApp, a IA (Gemini) escreve a 1ª mensagem,
+envia pela Evolution e confirma no CRM (`/sent`, `/skipped`, `/failed`, idempotentes). No envio
+real o CRM cria o contato vinculado à empresa e a oportunidade em "Novo lead". O resumo do lead
+(`/conversations/*`) ganhou `niche`, e o agente 02 continua a conversa com o roteiro.
+**Modo teste:** tudo vai para o número do dono, sem janela, 1 por minuto, sem tocar no funil; o
+agente usa o nicho do último teste quando o dono responde. A configuração nasce pausada e em
+modo teste.
+**Por quê:** um fluxo único com roteiros editáveis no CRM é mais simples que um fluxo por nicho
+no n8n; a fila protege o número do WhatsApp de disparo em massa (marcar 300 empresas de uma vez
+não envia 300 mensagens); a tela mostra o que saiu, o que foi pulado e por quê.
+**Observações:** o evento leva a avaliação como texto (o HMAC conferido no n8n usa
+`JSON.stringify`, que escreve `5.0` como `5`). O downgrade da migração 0016 apaga as automações
+`company.tagged` e tira `prospect.due` dos destinos de webhook. O fluxo 08 continua para quem usa
+"Contato criado" + tag Prospectar.
+

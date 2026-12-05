@@ -27,6 +27,7 @@ from app.modules.opportunities import service as opp_service
 from app.modules.opportunities.models import Opportunity
 from app.modules.opportunities.schemas import MoveIn, OpportunityIn
 from app.modules.pipelines.models import Stage
+from app.modules.prospecting.service import niche_for_contact
 from app.modules.tags.service import resolve_tags
 from app.modules.webhooks.service import contact_data, emit_event
 
@@ -122,6 +123,8 @@ async def summary(db: AsyncSession, contact: Contact, *, is_new: bool = False) -
         "interest": ", ".join(opp.products) if opp and opp.products else None,
         "opt_out": contact.consent_status == "opt_out",
         "url": f"{base}/contatos/{contact.id}",
+        # Roteiro do nicho pelo qual o lead foi abordado (prospecção): o agente usa no tom.
+        "niche": await niche_for_contact(db, contact),
     }
 
 

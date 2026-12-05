@@ -41,6 +41,7 @@ from app.modules.marketing.models import (
 )
 from app.modules.opportunities.models import Opportunity, OpportunityStageHistory
 from app.modules.pipelines.models import Pipeline, Stage
+from app.modules.prospecting.models import Niche, ProspectItem, ProspectSettings
 from app.modules.sales.models import SalesChannel, SalesOrder
 from app.modules.tags.models import Tag, company_tags, contact_tags
 from app.modules.tasks.models import Task
@@ -79,9 +80,12 @@ __all__ = [
     "MetaConnection",
     "MetaInsightDaily",
     "MetaLeadEvent",
+    "Niche",
     "Opportunity",
     "OpportunityStageHistory",
     "Pipeline",
+    "ProspectItem",
+    "ProspectSettings",
     "SalesChannel",
     "SalesOrder",
     "Service",

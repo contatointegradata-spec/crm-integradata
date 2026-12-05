@@ -88,3 +88,6 @@ Migrações precisam ser compatíveis com a versão anterior (o rollback só vol
   → fila `prospect_items`; job `prospect_dispatch` (minuto) emite `prospect.due` com ritmo/janela/
   limite e modo teste; n8n 09 confirma em `/prospecting/items/{id}/sent|skipped|failed`;
   `niche` no resumo do lead (`conversations.summary`) para o agente 02. Docs `20-prospeccao.md`
+- [x] Estúdio de conteúdo (`marketing/studio.py`, `/marketing/estudio`, ADR-065): perfil de marca por
+  conta, Claude gera posts em lote (rascunhos com `social_posts.studio`), artes 1080x1350 no Pillow
+  (`marketing/cards.py`, fonte Inter em `marketing/fonts`), agendamento em massa. Docs `21-estudio.md`

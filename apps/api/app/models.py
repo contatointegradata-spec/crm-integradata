@@ -27,6 +27,7 @@ from app.modules.custom_fields.models import CustomFieldDefinition
 from app.modules.forms.models import Form
 from app.modules.google.models import GoogleConnection
 from app.modules.marketing.models import (
+    ContentProfile,
     MarketingAccount,
     MediaAsset,
     MetaAd,
@@ -60,6 +61,7 @@ __all__ = [
     "Contact",
     "ContactEmail",
     "ContactPhone",
+    "ContentProfile",
     "Contract",
     "ContractAlert",
     "ContractClause",

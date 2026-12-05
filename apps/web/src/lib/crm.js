@@ -247,6 +247,14 @@ export const marketingApi = {
   updatePost: (id, body) => api(`/marketing/posts/${id}`, { method: 'PATCH', body }),
   removePost: (id) => api(`/marketing/posts/${id}`, { method: 'DELETE' }),
   postMetrics: (id) => api(`/marketing/posts/${id}/metrics`, { method: 'POST' }),
+  // Estúdio de conteúdo (posts gerados com IA + artes desenhadas pelo CRM)
+  studioProfile: () => api('/marketing/studio/profile'),
+  saveStudioProfile: (body) => api('/marketing/studio/profile', { method: 'PUT', body }),
+  studioPosts: (status = 'draft') => api(`/marketing/studio/posts${toQuery({ status })}`),
+  studioGenerate: (body) => api('/marketing/studio/generate', { method: 'POST', body }),
+  studioUpdate: (id, body) => api(`/marketing/studio/posts/${id}`, { method: 'PUT', body }),
+  studioRemove: (id) => api(`/marketing/studio/posts/${id}`, { method: 'DELETE' }),
+  studioSchedule: (body) => api('/marketing/studio/schedule', { method: 'POST', body }),
 }
 
 // --- Assistente de IA (chat com as tools do MCP) ---
